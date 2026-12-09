@@ -68,7 +68,7 @@ Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 | Phase | Goal | Size | Status |
 |---|---|---|---|
 | C0 | Benchmark corpus & harness | M | ✅ Done |
-| C1 | Sheet segmentation & understanding | L | 🔨 In progress (slices 1–2 done) |
+| C1 | Sheet segmentation & understanding | L | 🔨 In progress (slices 1–3 done) |
 | C2 | Type inference & data quality v2 | M | ⬜ Next |
 | C3 | Formula engine v2 (incl. cached-value fallback) | L | ⬜ Next |
 | C4 | Formats, performance & async processing | L | ⬜ Planned |
@@ -115,14 +115,15 @@ Sizes: S ≈ days · M ≈ 1–3 weeks · L ≈ 1–2 months · XL ≈ a quarter
 ### C1 — Sheet segmentation & understanding
 **Goal:** stop assuming "one sheet = one clean table".
 
-**Status:** Slices 1–2 delivered — sheet classification
+**Status:** Slices 1–3 delivered — sheet classification
 (data/report/dashboard/lookup/notes/form), merged & unmerged group-header
-flattening, hidden row/column handling, subtotal & footnote row exclusion,
-Excel-Table blocks and vertical blank-band segmentation (multiple tables
-per sheet, each with its own range/header; golden inclusion 5/5, formula
-agreement unchanged at 61.2%). Remaining in C1: side-by-side blocks without
-an Excel Table or blank separator, form-to-fields conversion (today forms
-are classified/excluded only), and section-subheader rows inside blocks.
+flattening, hidden row/column handling, subtotal, footnote, section-header
+and repeated-header row exclusion, Excel-Table blocks, vertical blank-band
+segmentation, horizontal blank-column segmentation, and transposed-form
+conversion to a one-row field table (multiple tables per sheet, each with
+its own range/header; golden inclusion 5/5, formula agreement unchanged
+at 61.2%). Remaining in C1: adjacent side-by-side blocks with neither an
+Excel Table nor a blank separator (e.g. purchase-order stats blocks).
 
 Tasks:
 - Multi-row / merged headers: flatten parent+child header bands

@@ -121,6 +121,30 @@ def _is_footnote_row(values: list[Any], n_cols: int) -> bool:
     )
 
 
+def _is_section_header(values: list[Any], col_lo: int, col_hi: int) -> bool:
+    """A lone short label (ALL-CAPS, trailing colon, or Section/Chapter/Part)
+    spanning a block row — a section divider, not a record."""
+    block_vals = [v for v in values[col_lo - 1:col_hi]
+                  if v is not None and not (isinstance(v, str) and v.strip() == "")]
+    if len(block_vals) != 1 or not isinstance(block_vals[0], str):
+        return False
+    text = block_vals[0].strip()
+    if len(text) < 3 or not any(ch.isalpha() for ch in text):
+        return False
+    low = text.lower()
+    return bool(text.isupper() or text.endswith(":")
+                or low.startswith(("section ", "chapter ", "part ")))
+
+
+def _is_repeated_header(values: list[Any], headers_lower: set[str],
+                        col_lo: int, col_hi: int) -> bool:
+    block_vals = values[col_lo - 1:col_hi]
+    matches = sum(1 for v in block_vals
+                  if isinstance(v, str) and v.strip().lower() in headers_lower)
+    width = col_hi - col_lo + 1
+    return matches >= 2 and matches >= 0.6 * width
+
+
 def _apply_group_header(ws, header_row: int, headers: list[str]) -> list[str]:
     """Flatten a group header band above the main header row, when present.
 
@@ -426,6 +450,71 @@ def _vertical_blocks(ws, data_rows: list[int], n_cols: int) -> list[dict]:
     return blocks
 
 
+def _split_horizontal_blocks(ws, blocks: list[dict], entries_by_row: dict) -> list[dict]:
+    """Split vertical bands side-by-side at fully-blank columns.
+
+    Each resulting column segment needs its own header candidate in the
+    band's top rows; single populated columns attach to a neighbouring
+    segment instead of becoming tables of their own. Adjacent blocks with
+    no blank separator and no Excel Table are left merged (documented
+    limitation — see roadmap C1 remainder).
+    """
+    out: list[dict] = []
+    for block in blocks:
+        if block.get("kind") != "vertical_band":
+            out.append(block)
+            continue
+        lo_r, hi_r = block["min_row"], block["max_row"]
+        c_lo, c_hi = block["min_col"], block["max_col"]
+        used: set[int] = set()
+        for r in range(lo_r, hi_r + 1):
+            entry = entries_by_row.get(r)
+            if not entry:
+                continue
+            for ci, v in enumerate(entry["values"], start=1):
+                if c_lo <= ci <= c_hi and v is not None and not (isinstance(v, str) and v.strip() == ""):
+                    used.add(ci)
+        segments: list[tuple[int, int]] = []
+        start = None
+        for c in range(c_lo, c_hi + 2):
+            if c in used and start is None:
+                start = c
+            elif c not in used and start is not None:
+                segments.append((start, c - 1))
+                start = None
+        qualified = [sg for sg in segments if sg[1] - sg[0] + 1 >= 2]
+        if len(qualified) < 2:
+            out.append(block)
+            continue
+        finals: list[dict] = []
+        pending_lo = None
+        for seg_lo, seg_hi in segments:
+            if seg_hi - seg_lo + 1 < 2:
+                if finals:
+                    finals[-1]["max_col"] = seg_hi
+                elif pending_lo is None:
+                    pending_lo = seg_lo
+                continue
+            header_row, found = _find_header_row(ws, lo_r, hi_r, seg_lo, seg_hi)
+            if not found:
+                if finals:
+                    finals[-1]["max_col"] = seg_hi
+                elif pending_lo is None:
+                    pending_lo = seg_lo
+                continue
+            finals.append({
+                **block,
+                "min_col": pending_lo if pending_lo is not None else seg_lo,
+                "max_col": seg_hi, "header_row": header_row,
+            })
+            pending_lo = None
+        if len(finals) >= 2:
+            out.extend(finals)
+        else:
+            out.append(block)
+    return out
+
+
 def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]:
     macros = detect_macros(data)
     if filename.lower().endswith(".csv"):
@@ -476,7 +565,8 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                 "is_lookup_source": False,
             })
             continue
-        blocks = _excel_table_blocks(ws) or _vertical_blocks(ws, sorted(entries_by_row), n_cols)
+        blocks = (_excel_table_blocks(ws)
+                  or _split_horizontal_blocks(ws, _vertical_blocks(ws, sorted(entries_by_row), n_cols), entries_by_row))
         sheet_eval_rows: list[dict[str, Any]] = []
         eval_seen: set[int] = set()
         for seg_idx, block in enumerate(blocks, start=1):
@@ -485,6 +575,7 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
             headers = _clean_headers(header_vals, n_cols)
             headers = _apply_group_header(ws, header_row, headers)
             raw_rows: list[dict[str, Any]] = []
+            headers_lower = {h.strip().lower() for h in headers}
             for r in range(header_row + 1, block["max_row"] + 1):
                 entry = entries_by_row.get(r)
                 if entry is None:
@@ -495,7 +586,11 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                 dim = ws.row_dimensions.get(r) if hasattr(ws.row_dimensions, "get") else None
                 hidden_row = bool(dim and getattr(dim, "hidden", False))
                 footnote_row = len(raw_rows) >= 1 and _is_footnote_row(entry["values"], n_cols)
-                if hidden_row or footnote_row or _is_totals_row(entry["values"], entry["formulas"]):
+                repeated_row = len(raw_rows) >= 1 and _is_repeated_header(
+                    entry["values"], headers_lower, block["min_col"], block["max_col"])
+                section_row = len(raw_rows) >= 1 and _is_section_header(
+                    entry["values"], block["min_col"], block["max_col"])
+                if hidden_row or footnote_row or repeated_row or section_row or _is_totals_row(entry["values"], entry["formulas"]):
                     continue
                 raw_rows.append(entry)
             # keep columns inside this block that have a header, data, or validation
@@ -567,11 +662,30 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                     row[headers[pos]] = _norm_value(raw)
             rows.append(row)
 
+        # Classification (provisional columns) + transposed-form conversion:
+        # label/value sheets become a one-row table whose columns are the
+        # labels and whose single record holds the values.
+        provisional_cols = [{"name": h, "label": h} for h in headers]
+        classification = _classify_sheet(rs["sheet_name"], provisional_cols, rows, rs["is_lookup_source"])
+        converted_form = False
+        if classification == "form" and len(headers) == 2:
+            first_h, second_h = headers
+            pairs = [(str(r.get(first_h)).strip(), r.get(second_h)) for r in rows
+                     if isinstance(r.get(first_h), str) and str(r.get(first_h)).strip()]
+            if len(pairs) >= 3:
+                labels = [p[0] for p in pairs]
+                headers = _clean_headers(labels, len(labels))
+                rows = [{headers[i]: pairs[i][1] for i in range(len(pairs))}]
+                letters = [""] * len(headers)
+                keep = list(range(len(headers)))
+                col_formula = {}
+                converted_form = True
+
         columns: list[dict[str, Any]] = []
         pk_chosen: int | None = None
         for pos, ci in enumerate(keep):
             col_1based = ci + 1
-            dropdown = rs["validations"].get(col_1based)
+            dropdown = None if converted_form else rs["validations"].get(col_1based)
             vals = [r[headers[pos]] for r in rows]
             is_formula_col = pos in col_formula
             formula_text, base_row = col_formula.get(pos, (None, None))
@@ -647,7 +761,7 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
         # rows (Power View / dashboard / notes sheets), are almost never data
         # tables — suggest excluding them (user can still tick them back on).
         is_junk_sheet = len(rows) == 0 or (len(columns) <= 1 and len(rows) <= 5)
-        classification = _classify_sheet(rs["sheet_name"], columns, rows, rs["is_lookup_source"])
+        # classification computed above (before optional form conversion)
         sheets_out.append({
             "sheet_name": rs["sheet_name"],
             "segment_index": rs.get("segment_index", 1),
@@ -661,7 +775,7 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
             "chart_count": rs["chart_count"],
             "suggested_include": (
                 not rs["is_lookup_source"] and not is_junk_sheet
-                and classification not in ("notes", "form")
+                and (classification not in ("notes", "form") or converted_form)
             ),
             "is_lookup_source": rs["is_lookup_source"],
         })

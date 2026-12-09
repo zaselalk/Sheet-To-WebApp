@@ -296,4 +296,41 @@ def test_transposed_form_sheet_classified():
     parsed = _parse_wb(wb)
     sheet = parsed["sheets"][0]
     assert sheet["classification"] == "form"
-    assert sheet["suggested_include"] is False
+    # converted: labels become columns, values become the single record
+    assert sheet["suggested_include"] is True
+    assert sheet["row_count"] == 1
+    assert [c["name"] for c in sheet["columns"]] == [
+        "Customer Name", "Order Date", "Quantity Ordered",
+        "Unit Price", "Delivery City", "Priority Level"]
+    assert sheet["rows"][0]["Quantity Ordered"] == 12
+    assert sheet["rows"][0]["Customer Name"] == "Acme Corp"
+
+
+def test_horizontal_split_on_blank_column():
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Data"
+    ws.append(["id", "name", None, "code", "city"])
+    ws.append([1, "a", None, "X1", "Oslo"])
+    ws.append([2, "b", None, "X2", "Lima"])
+    parsed = _parse_wb(wb)
+    assert len(parsed["sheets"]) == 2
+    assert [c["name"] for c in parsed["sheets"][0]["columns"]] == ["id", "name"]
+    assert [c["name"] for c in parsed["sheets"][1]["columns"]] == ["code", "city"]
+    assert parsed["sheets"][1]["range"] == "D1:E3"
+
+
+def test_section_and_repeated_header_rows_excluded():
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Data"
+    ws.append(["id", "val", "note"])
+    ws.append([1, 10, "a"])
+    ws.append(["id", "val", "note"])  # repeated header mid-sheet
+    ws.append(["SECTION A", None, None])
+    ws.append([2, 20, "b"])
+    parsed = _parse_wb(wb)
+    sheet = parsed["sheets"][0]
+    assert [r["id"] for r in sheet["rows"]] == [1, 2]

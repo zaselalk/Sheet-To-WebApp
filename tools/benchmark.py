@@ -66,7 +66,7 @@ def worker(path: Path, sample_limit: int) -> dict:
     from openpyxl import load_workbook
     from openpyxl.utils import column_index_from_string, get_column_letter
 
-    from app.excel_engine import _is_footnote_row, _is_formula, _is_totals_row, parse_workbook
+    from app.excel_engine import _is_footnote_row, _is_formula, _is_repeated_header, _is_section_header, _is_totals_row, parse_workbook
 
     t0 = time.time()
     result: dict = {"file": path.name, "format": path.suffix.lower().lstrip(".")}
@@ -144,6 +144,11 @@ def worker(path: Path, sample_limit: int) -> dict:
                     if dim and getattr(dim, "hidden", False):
                         continue
                     if idx >= 1 and _is_footnote_row(values, n_cols):
+                        continue
+                    _headers_lower = {c["name"].strip().lower() for c in psheet["columns"]}
+                    if idx >= 1 and _is_repeated_header(values, _headers_lower, seg_c1, seg_c2):
+                        continue
+                    if idx >= 1 and _is_section_header(values, seg_c1, seg_c2):
                         continue
                     if idx < len(prows):
                         row_map[r] = prows[idx]
