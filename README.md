@@ -121,6 +121,16 @@ estimated time with a cancel that restarts the worker. A production version
 would self-host the Pyodide assets/wheels for offline use and add IndexedDB
 persistence.
 
+## Documentation
+
+- **[docs/ROADMAP.md](docs/ROADMAP.md)** — phase-by-phase plan: converter
+  strengthening (segmentation, types, formula engine, formats/performance,
+  relationships, diagnostics, hardening), product experience (views,
+  collaboration, automation, browser-local edition), and platform/commercial
+  phases (production, billing, identity, native code export) — with
+  acceptance metrics tied to the Phase 0 benchmark baseline.
+- `corpus/README.md` — benchmark corpus, manifest, and how to regenerate it.
+
 ## Tests
 
 ```powershell

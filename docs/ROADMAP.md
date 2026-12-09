@@ -1,0 +1,385 @@
+# Sheet To WebApp — Roadmap & Phase Plan
+
+**Status:** living document · **Last updated:** December 2026
+**Companion docs:** `README.md` (run/install), `corpus/README.md` (test corpus)
+
+This document is the single source of truth for what we build next, in what
+order, and how we know each phase is done. Every converter change is measured
+against the Phase 0 benchmark corpus before it ships.
+
+---
+
+## 1. Product vision
+
+Turn any spreadsheet into a real, running web system — tables, forms,
+workflows, roles, dashboards and exports — **without AI guessing**: a
+deterministic converter proposes, a human reviews, and the resulting system
+keeps your Excel formulas calculating.
+
+Three ways to run a converted system:
+
+1. **Hosted SaaS** — upload, review, use (current default).
+2. **Standalone export** — the same system as an independent ZIP/Docker
+   deployment with its own database, accounts and branding.
+3. **Browser-only** — conversion runs 100% on-device (WASM), files never
+   leave the tab.
+
+## 2. Principles (non-negotiable)
+
+1. **Deterministic core.** The converter is rule-based heuristics + a formula
+   translator. No LLM/AI model participates in conversion decisions. Same
+   input → same output, always. (Optional AI *assistants* may be added later
+   as a separate, opt-in layer — never inside the conversion core.)
+2. **Human in the loop.** Anything heuristic is a *suggestion* in the Review
+   screen. Nothing goes live unreviewed.
+3. **Benchmark-driven.** No parser change ships if `tools/benchmark.py`
+   regresses (formula agreement, golden headers, parse errors) without an
+   explicit, recorded reason.
+4. **Backward compatibility.** Schema/API additions are additive and
+   versioned; existing systems and standalone exports keep working.
+5. **Privacy by architecture.** Browser mode (on-device), standalone mode
+   (customer-hosted), and SaaS mode are all first-class deployment options.
+
+## 3. Current baseline (measured, Phase 0)
+
+| Metric | Value |
+|---|---|
+| Corpus | 67 real files, 78 MB, 27 domains (`corpus/manifest.json`) |
+| Parse success | **63/67** (4 errors = unsupported legacy formats) |
+| Data rows parsed | 417,944 |
+| Golden header accuracy | **29/29 (100%)** |
+| Golden sheet-inclusion accuracy | 4/5 |
+| Formula agreement vs Excel cached values | **61.2%** of scorable sampled cells (6,561/10,719) |
+| Slowest files | 20 MB sales file ≈ 129 s · flood archive ≈ 96 s · 263k-row ERP export ≈ 68 s |
+| Tests | 23 passing (unit + API + exporter + WASM-sync guard) |
+
+Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
+`RAND` (volatile/simulation), `NORM.INV`/`LOG`, `OFFSET`, `RANK.EQ`.
+
+## 4. Roadmap at a glance
+
+### Track A — Converter core ("convert almost any Excel")
+
+| Phase | Goal | Size | Status |
+|---|---|---|---|
+| C0 | Benchmark corpus & harness | M | ✅ Done |
+| C1 | Sheet segmentation & understanding | L | ⬜ Next |
+| C2 | Type inference & data quality v2 | M | ⬜ Next |
+| C3 | Formula engine v2 (incl. cached-value fallback) | L | ⬜ Next |
+| C4 | Formats, performance & async processing | L | ⬜ Planned |
+| C5 | Relationships & data modelling | M | ⬜ Planned |
+| C6 | Diagnostics & trust UX in Review | M | ⬜ Planned |
+| C7 | Hardening & release quality | M | ⬜ Planned |
+
+### Track B — Product experience
+
+| Phase | Goal | Size | Status |
+|---|---|---|---|
+| P1 | Daily-use views (saved views, Kanban, Calendar, trash, timestamps) | M | ⬜ Planned |
+| P2 | Collaboration & control (comments, history, shares, staging) | L | ⬜ Planned |
+| P3 | Automation & publishing (automations, attachments, embed, API) | L | ⬜ Planned |
+| P4 | Browser-local edition (offline assets, IndexedDB persistence, PWA) | M–L | ⬜ Planned (prototype done) |
+
+### Track C — Platform & commercial
+
+| Phase | Goal | Size | Status |
+|---|---|---|---|
+| M1 | Production platform (Postgres, HTTPS, backups, observability) | M | ⬜ Planned |
+| M2 | Billing & quotas (per-app, unlimited users) | M | ⬜ Planned |
+| M3 | Identity & enterprise access (SSO, custom domains, API keys) | M–L | ⬜ Planned |
+| M4 | Native code export (bespoke codebase per system) | XL | ⬜ Planned |
+
+Sizes: S ≈ days · M ≈ 1–3 weeks · L ≈ 1–2 months · XL ≈ a quarter+
+(solo-scale estimates; re-estimate at each phase gate).
+
+---
+
+## 5. Track A — Converter core
+
+### C0 — Benchmark corpus & harness ✅ Done
+- 67-file corpus with hash manifest and structural probe (`tools/collect_corpus.py`)
+- Coverage matrix with explicit gaps (`corpus/FEATURE_MATRIX.md`)
+- Golden annotations for 21 files (`corpus/annotations.json`)
+- Benchmark harness scoring parse success, golden accuracy, and formula
+  agreement vs Excel cached values (`tools/benchmark.py`)
+- Bugs found & fixed en route: range aggregates, row-bound ranges,
+  date handling, criteria operators, external-lookup timeouts
+
+**Exit criteria (met):** baseline report published; harness rerunnable in one command.
+
+### C1 — Sheet segmentation & understanding
+**Goal:** stop assuming "one sheet = one clean table".
+
+Tasks:
+- Multi-row / merged headers: flatten parent+child header bands
+- **Multiple tables per sheet** (schema gains table ranges on a sheet;
+  backward-compatible mapping from today's sheet→table model)
+- Sheet classification: *data* vs *pivot/report output* vs *dashboard* vs
+  *lookup list* vs *notes/instructions* vs *vertical form* — classification is
+  a Review suggestion, user-overridable; pivot/report sheets default to
+  "report", not editable data
+- Row classification: data vs subtotal vs footer notes vs section subheaders;
+  repeated mid-sheet header rows skipped
+- Hidden rows/columns: excluded by default, visible/toggleable in Review
+- Transposed form layouts (label-in-A / value-in-B) detected and offered as a
+  single-record form table
+
+**Deliverables:** segmentation module + schema v2 note; golden annotations
+extended with multi-table and classification cases.
+**Acceptance:** golden inclusion 5/5 (incl. the known Description-sheet miss);
+no header-accuracy regression; synthetic edge-case suite green.
+**Depends on:** C0. **Blocks:** P1 form views, C5 splitting.
+
+### C2 — Type inference & data quality v2
+**Goal:** infer types the way Excel displays them, and say how sure we are.
+
+Tasks:
+- Use **cell number formats** (date/currency/percent/accounting) as a
+  first-class inference signal alongside values
+- Locale-tolerant numbers: thousand separators, decimal comma, currency
+  symbols, percent text — with per-column locale voting
+- Per-column **date-format voting** (YMD/DMY/MDY, two-digit years) instead of
+  per-value guessing; ambiguous columns flagged, never silently coerced
+- Boolean variants (`Yes/No`, `TRUE/FALSE`, `1/0`) unified
+- Preserve leading-zero IDs and long-number precision (no float round-trips)
+- **Confidence score + examples per column** stored additively in schema
+  (`confidence`, `warnings[]`) and shown in Review
+
+**Deliverables:** inference v2 + golden column-type annotations for the
+golden set. **Acceptance:** type agreement measured on golden columns;
+no formula-agreement regression > 1 pt.
+**Depends on:** C0. **Blocks:** C6 confidence UI.
+
+### C3 — Formula engine v2
+**Goal:** ≥98% of formula cells either match Excel or are explicitly flagged —
+zero silent empties.
+
+Milestone 3.0 (quick win, first):
+- **Cached-value fallback:** dual-load (`data_only=False/True`); when the
+  evaluator can't compute a cell, import Excel's last-calculated value and
+  flag the column `formula_status: evaluated | cached_fallback | unsupported`
+  with counts in the parse report. Imported data is then never empty where
+  Excel shows a value (runtime recalculation limits remain visible in UI).
+
+Milestone 3.1 (core):
+- Replace regex rewriting with a proper **tokenizer + AST parser** (removes
+  the restricted-`eval` sandbox entirely; handles nested calls, quoted sheet
+  names, structured references `Table[Column]`, named ranges in formulas)
+- **Iterative row-order evaluation with memoised precedents** — fixes
+  previous-row chains (e.g. exponential-smoothing columns) that the current
+  depth cap truncates
+- Function coverage driven by the benchmark ranking: text
+  (`LEFT/RIGHT/MID/LEN/UPPER/LOWER/TRIM/CONCAT/TEXTJOIN`), dates
+  (`NETWORKDAYS/WORKDAY/EDATE/EOMONTH/DATEDIF/TODAY/NOW`), math
+  (`SUMPRODUCT/ROUNDUP/ROUNDDOWN/INT/MOD`), stats
+  (`AVERAGEIF(S)/MAXIFS/MINIFS/LARGE/SMALL/PERCENTILE.INC/NORM.INV/LOG/RANK.EQ`),
+  lookup modes (`LOOKUP/HLOOKUP`, XLOOKUP approximations), `OFFSET`
+- Volatile/dynamic-array/external-link formulas: cached fallback + explicit
+  warning, never silent 0
+
+**Deliverables:** new evaluator behind the existing API; per-function unit
+tests; benchmark rerun.
+**Acceptance:** ≥98% of *scorable* sampled cells match Excel **or** are
+flagged `cached_fallback`; every remaining empty is categorised in the
+report. **Depends on:** C0 (oracle), C2 (dates likely first).
+**Blocks:** P2 trace UI (needs precedent model), M4 codegen (needs AST).
+
+### C4 — Formats, performance & async processing
+**Goal:** accept the file landscape, and never block a user on a huge workbook.
+
+Tasks:
+- Readers for `.xls` (values-only), `.xlsb`, `.ods` behind one adapter
+  interface; format-specific loss warnings (formulas/validations)
+- Messy CSV: encoding detection (UTF-8/Latin-1), delimiter sniffing
+  (incl. semicolon locales)
+- Streaming/read-only large-workbook path (feature-degradation explicitly
+  reported: e.g. no validations on the streaming path)
+- **Async parse jobs** (queue + progress + cancel) in both server and
+  browser modes; server upload limits via env, friendly errors
+- Browser mode: keep byte-tier guardrails as decided (decision log §11);
+  self-host Pyodide assets + openpyxl wheel for offline (see P4)
+
+**Deliverables:** format adapters; job API + progress UI; perf report.
+**Acceptance:** the 4 currently-erroring corpus files parse (schema-level for
+values-only formats); 250k-row workbook < 15 s server-side (stretch goal);
+no corpus file times out. **Depends on:** C0 timings. **Blocks:** P3 automations.
+
+### C5 — Relationships & data modelling
+**Goal:** from sheet-grids to a real relational model the user approves.
+
+Tasks:
+- Excel **Tables (ListObjects)** as authoritative boundaries when present
+- Scored relationship suggestions with evidence (name similarity, value
+  overlap + uniqueness/cardinality, formula references, dropdown sources);
+  aggregate formulas never create links (already enforced)
+- Dropdowns fed from a lookup column become **FK pickers**, not static lists
+- **Deterministic sheet-splitting:** detect denormalised groups (repeated
+  entity columns per row, e.g. client fields repeated per project) and
+  *propose* splitting into entity + FK tables with row deduplication —
+  user confirms each proposal in Review
+- Composite-key candidate detection (bounded search, capped columns)
+
+**Deliverables:** relationship scoring + split proposals in Review.
+**Acceptance:** precision/recall measured on a new golden relationship set;
+no regression to C0 golden scores. **Depends on:** C1, C2.
+
+### C6 — Diagnostics & trust UX
+**Goal:** every heuristic decision is visible and correctable.
+
+Tasks:
+- Parse report in the draft payload: `warnings[]` with codes (unsupported
+  function, ambiguous dates, excluded sheet/row reasons, cached-fallback
+  counts, duplicate-header renames, external links)
+- Confidence badges (from C2) + bulk fixes (apply type to similar columns)
+- Evaluator-vs-Excel mismatch highlighting in the Review preview, with
+  per-column choice: *keep formula* vs *keep Excel values as static*
+- Sheet-classification override (Data / Report / Lookup / Ignore)
+- **Formula trace** (with P1): click a calculated cell in the live system →
+  formula + precedent inputs with values ("Why this number?")
+
+**Deliverables:** diagnostics API + Review UI. **Acceptance:** every
+benchmark warning category surfaces in UI; zero silent data loss.
+**Depends on:** C1–C3 flags. **Blocks:** customer trust sign-off for C3.
+
+### C7 — Hardening & release quality
+- Schema versioning + migration path for converted systems
+- Upload guards: size/row/column caps, zip-bomb and timeout protection,
+  corrupt/encrypted-file error taxonomy
+- Fuzz corpus (mutated workbooks) in CI; nightly full-benchmark run with
+  regression gates (agreement ±0, headers 100%, parse errors only expected)
+- Security review of the formula sandbox → AST evaluator (C3) removes `eval`
+
+**Acceptance:** fuzz run clean; gates enforced in CI; release checklist doc.
+
+---
+
+## 6. Track B — Product experience
+
+### P1 — Daily-use views
+- Saved views per table/user (filters, sort, visible columns)
+- **Kanban** (grouped by status/enum, drag to update) and **Calendar**
+  (by date column) view switchers; Gallery cards for image/text-heavy tables
+- Trash/restore for deleted records; created/updated stamps in the UI
+**Acceptance:** view state persists per user; Kanban drag persists via API.
+**Depends on:** current runtime. Small, frontend-led.
+
+### P2 — Collaboration & control
+- Row comments + notifications; full change history (who/when/field-level)
+- Re-import **staging diff** (insert/update/delete preview, then publish)
+- Field-level visibility/editability per role; row-level rules
+  (e.g. only own records where an owner/department field matches the user)
+- Password-protected public **share links** (read-only) and public
+  **forms** (account-free create, token-scoped, rate-limited)
+
+**Acceptance:** permission matrix enforced server-side (API tests per role);
+staging diff matches a dry-run re-import exactly.
+**Depends on:** P1, C6. **Blocks:** M3 enterprise access.
+
+### P3 — Automation & publishing
+- Automations-lite: on create/update/field-change → webhook, email (SMTP),
+  set-field, create related record; run history with quotas
+- Attachments per record (local/S3 storage, size/quota enforcement)
+- **Publish-as-calculator:** choose input/output fields → public page +
+  embed widget (iframe/script) with no login; outputs computed by the same
+  formula engine; **headless API mode** (API keys, documented endpoints,
+  rate limits) for the same inputs/outputs
+- PDF/Excel report generation from templates
+**Depends on:** C4 jobs, P2 permissions. **Blocks:** M2 paid tiers for these features.
+
+### P4 — Browser-local edition
+- Self-host Pyodide runtime + openpyxl wheel (true offline, no CDN)
+- IndexedDB persistence: converted systems, records, Recalculation (reuse the
+  extracted pure compute core), re-import — all on-device
+- Installable PWA shell; optional sync to a server account later (explicit
+  user action only — local-first by default)
+**Depends on:** Track A core stability, shared compute-core extraction.
+**Acceptance:** airplane-mode end-to-end (open → convert → edit → export)
+on a mid-tier laptop; byte guardrails unchanged (decision §11).
+
+## 7. Track C — Platform & commercial
+
+### M1 — Production platform
+Postgres profile for Compose (+ migrations), HTTPS/reverse-proxy guide,
+object storage for attachments, structured logging/metrics, backup/restore
+drills, environment config audit. **Acceptance:** fresh-host deploy from
+README in < 15 minutes; backup→restore round-trip tested.
+
+### M2 — Billing & quotas
+Stripe subscriptions priced **per converted app with unlimited users**
+(preferred model — see decision log), quotas on apps/rows/automation
+runs/attachment storage, customer portal, dunning/trial handling.
+**Depends on:** M1. Free tier sized so the browser converter stays free forever.
+
+### M3 — Identity & enterprise access
+OAuth/OIDC (Google/Microsoft), SAML (enterprise tier), custom domains for
+standalone deployments, organisation/domain verification, instance audit log.
+
+### M4 — Native code export
+Generate a bespoke, editable codebase per system: real DB models + FK
+constraints + migrations, per-entity API endpoints and screens, formula
+translation (subset) with a `CODEGEN_REPORT.md` listing every unsupported
+formula as an explicit stub, seed script (parents before children), README
+and generated tests. Parity-checked against the runtime using the corpus
+harness. **Depends on:** C3 AST (formula translation needs an AST),
+C5 (relational model). This is the "your system, your code" tier.
+
+---
+
+## 8. Recommended sequencing
+
+| Wave | Content | Why first |
+|---|---|---|
+| **1 (next)** | C3.0 cached-value fallback + C2 number-format signals + C6 warnings v1 | Stops silent data loss immediately; sizes the remaining work |
+| **2** | C1 segmentation (multi-table, classification basics) | Unlocks most "messy real file" failures |
+| **3** | C3 AST + top-ranked functions | Formula agreement 61% → target ≥98% |
+| **4** | C4 formats/perf/async + C5 relationships/splitting | Breadth + speed |
+| **5** | P1 views + formula trace (C6) | Daily-use polish on a stronger core |
+| **6** | P2 collaboration/control, P3 automation/publishing, M1–M2 platform/billing | Teams & revenue |
+| **7** | P4 browser-local edition, M3 identity, M4 native codegen | Reach & enterprise |
+
+Waves 1–2 are the commitment; re-plan at each wave gate with fresh
+benchmark numbers.
+
+## 9. Quality gates (every phase)
+
+- `tools/benchmark.py` rerun: no metric regresses without a recorded reason
+- Golden headers stay 100%; inclusion ≥ 95% trajectory to 5/5
+- Formula agreement non-decreasing; every new empty cell categorised
+- `pytest` green (unit + API + exporter + WASM sync guard)
+- Browser prototype parity: WASM core copies byte-identical to backend core
+
+## 10. Risks & mitigations
+
+| Risk | Mitigation |
+|---|---|
+| Parser complexity explodes (every Excel quirk) | Corpus-first: features land only with corpus proof; unsupported = flagged, never faked |
+| Performance on huge files | C4 streaming + async jobs; byte guardrails in browser mode |
+| Schema churn breaks existing systems | Additive, versioned schema; migration tests with golden systems |
+| Corpus licensing/PII | Binaries stay local & git-ignored; manifest records provenance; never shipped in exports/images |
+| Scope creep into a generic app builder | Track B/C items enter only derivation-from-conversion first (views of converted data), builder last |
+
+## 11. Decision log
+
+| Decision | Choice | Rationale |
+|---|---|---|
+| AI in conversion | **None** — deterministic core; optional AI only as post-conversion assistants later | Reproducibility, privacy, testability |
+| Macros/VBA | Detect & warn, never execute | Safety; replaced by form rules/automations |
+| Browser guardrails | Byte tiers: ≤2 MB auto · 2–25 MB confirm w/ estimate · >25 MB block→server | Corpus shows >25 MB is rare (0/67 files); rows-per-MB varies 1→58k so bytes are a deliberately conservative proxy |
+| Runtime data model | Metadata-driven generic runtime first; native codegen (M4) later | One codebase serves every conversion; codegen is an export tier, not the engine |
+| Pricing shape (direction) | Per-app, unlimited users; quotas on rows/runs/storage | Matches "a system for a team/company", avoids punishing collaboration |
+| Default database | SQLite for dev/self-host single-node; Postgres for production (M1) | Zero-config start, proven scale path |
+| Corpus handling | Local-only binaries, committed manifest/annotations/reports | Licensing hygiene; reproducibility via re-download |
+
+## 12. Out of scope (for now)
+
+- Executing macros or external workbook links (cached values + warnings instead)
+- Pixel-perfect Excel rendering (print layout, conditional-format artistry)
+- Real-time collaborative editing (presence/cursors) — comments/history first
+- Native mobile apps (responsive web + PWA instead)
+- Replacing Excel itself — we convert *out* of it; the source file remains
+  the user's audit artifact and re-import source
+
+---
+
+*Next step when approved: Wave 1 — cached-value fallback (C3.0), number-format
+signals (C2), and diagnostics v1 (C6), benchmarked against this baseline.*
