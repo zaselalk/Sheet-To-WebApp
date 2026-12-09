@@ -727,7 +727,7 @@ async def reimport(app_id: int, file: UploadFile = File(...),
     tables_by_name = {t.table_name: t for t in the_app.tables}
 
     for sheet in parsed["sheets"]:
-        t = tables_by_sheet.get(sheet["sheet_name"]) or tables_by_name.get(sheet["table_name"])
+        t = tables_by_name.get(sheet["table_name"]) or tables_by_sheet.get(sheet["sheet_name"])
         if not t:
             report["sheets"].append({"sheet": sheet["sheet_name"], "status": "skipped — no matching table"})
             continue

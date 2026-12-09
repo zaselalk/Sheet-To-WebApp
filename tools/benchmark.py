@@ -64,7 +64,7 @@ def _compare(cached, evaluated) -> str:
 def worker(path: Path, sample_limit: int) -> dict:
     sys.path.insert(0, str(ROOT / "backend"))
     from openpyxl import load_workbook
-    from openpyxl.utils import get_column_letter
+    from openpyxl.utils import column_index_from_string, get_column_letter
 
     from app.excel_engine import _is_footnote_row, _is_formula, _is_totals_row, parse_workbook
 
@@ -81,11 +81,12 @@ def worker(path: Path, sample_limit: int) -> dict:
     result["status"] = "ok"
     result["macro_detected"] = parsed["macro_detected"]
     sheets = []
-    parsed_by_name = {}
+    segments_by_sheet: dict[str, list[dict]] = {}
     for s in parsed["sheets"]:
-        parsed_by_name[s["sheet_name"]] = s
+        segments_by_sheet.setdefault(s["sheet_name"], []).append(s)
         sheets.append({
             "sheet_name": s["sheet_name"], "classification": s.get("classification", "data"),
+            "segment_index": s.get("segment_index", 1), "range": s.get("range"),
             "hidden_columns": sum(1 for c in s["columns"] if c.get("hidden")),
             "header_row": s["header_row"],
             "row_count": s["row_count"], "columns_count": len(s["columns"]),
@@ -110,12 +111,22 @@ def worker(path: Path, sample_limit: int) -> dict:
         except Exception:
             wb_f = wb_c = None
         if wb_f is not None:
-            for sheet_name, psheet in parsed_by_name.items():
+          for sheet_name, seg_list in segments_by_sheet.items():
+            if sheet_name not in wb_f.sheetnames:
+                continue
+            ws = wb_f[sheet_name]
+            wsc = wb_c[sheet_name]
+            for psheet in seg_list:
                 if agreement["sampled"] >= sample_limit:
                     break
-                if sheet_name not in wb_f.sheetnames:
-                    continue
-                ws = wb_f[sheet_name]
+                seg_m = re.match(r"([A-Z]+)(\d+):([A-Z]+)(\d+)", psheet.get("range") or "")
+                if seg_m:
+                    seg_c1 = column_index_from_string(seg_m.group(1))
+                    seg_r1 = int(seg_m.group(2))
+                    seg_c2 = column_index_from_string(seg_m.group(3))
+                    seg_r2 = int(seg_m.group(4))
+                else:
+                    seg_c1, seg_r1, seg_c2, seg_r2 = 1, psheet["header_row"], ws.max_column or 0, ws.max_row or 0
                 letter_to_col = {c.get("letter"): c["name"] for c in psheet["columns"] if c.get("letter")}
                 # map excel_row -> parsed row dict, mirroring parser skip rules
                 header_row = psheet["header_row"]
@@ -123,7 +134,7 @@ def worker(path: Path, sample_limit: int) -> dict:
                 row_map: dict[int, dict] = {}
                 idx = 0
                 prows = psheet["rows"]
-                for r in range(header_row + 1, (ws.max_row or 0) + 1):
+                for r in range(header_row + 1, seg_r2 + 1):
                     values = [ws.cell(row=r, column=c).value for c in range(1, n_cols + 1)]
                     if all(v is None or (isinstance(v, str) and v.strip() == "") for v in values):
                         continue
@@ -138,9 +149,9 @@ def worker(path: Path, sample_limit: int) -> dict:
                         row_map[r] = prows[idx]
                     idx += 1
                 cells = [c for c in ws._cells.values()
-                         if isinstance(c.value, str) and c.value.startswith("=")]
+                         if isinstance(c.value, str) and c.value.startswith("=")
+                         and seg_r1 <= c.row <= seg_r2 and seg_c1 <= c.column <= seg_c2]
                 cells.sort(key=lambda c: (c.row, c.column))
-                wsc = wb_c[sheet_name]
                 for cell in cells:
                     if agreement["sampled"] >= sample_limit:
                         break
@@ -162,8 +173,8 @@ def worker(path: Path, sample_limit: int) -> dict:
                                              "formula": cell.value[:120],
                                              "cached": str(_norm(cached))[:60],
                                              "evaluated": str(_norm(evaluated))[:60]})
-            wb_f.close()
-            wb_c.close()
+          wb_f.close()
+          wb_c.close()
     result["agreement"] = agreement
     result["mismatch_functions"] = dict(mismatch_funcs.most_common(20))
     result["mismatch_examples"] = examples
@@ -180,20 +191,22 @@ def golden_score(results_by_file: dict, annotations: dict) -> dict:
         if fname.startswith("_"):
             continue
         res = results_by_file.get(fname)
-        parsed_sheets = {}
+        parsed_sheets: dict[str, list[dict]] = {}
         if res and res.get("status") == "ok":
-            parsed_sheets = {s["sheet_name"]: s for s in res.get("sheets", [])}
+            for s in res.get("sheets", []):
+                parsed_sheets.setdefault(s["sheet_name"], []).append(s)
         for sheet_name, exp in (spec.get("sheets") or {}).items():
-            got = parsed_sheets.get(sheet_name)
+            got_list = parsed_sheets.get(sheet_name, [])
+            got = got_list[0] if got_list else None
             if "header_row" in exp:
                 header_total += 1
-                if got and got["header_row"] == exp["header_row"]:
+                if any(g["header_row"] == exp["header_row"] for g in got_list):
                     header_ok += 1
                 else:
                     misses.append(f"{fname} :: {sheet_name} header expected {exp['header_row']} got {got['header_row'] if got else 'missing'}")
             if "suggested_include" in exp:
                 include_total += 1
-                if got and got["suggested_include"] == exp["suggested_include"]:
+                if any(g["suggested_include"] == exp["suggested_include"] for g in got_list):
                     include_ok += 1
                 else:
                     misses.append(f"{fname} :: {sheet_name} include expected {exp['suggested_include']} got {got['suggested_include'] if got else 'missing'}")

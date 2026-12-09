@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 type SheetResult = {
   sheet_name: string; table_name: string; header_row: number; row_count: number;
-  classification?: string;
+  classification?: string; segment_index?: number; range?: string | null;
   chart_count: number; suggested_include: boolean; is_lookup_source?: boolean;
   columns: { name: string; label: string; type: string; is_pk?: boolean; is_calculated?: boolean; hidden?: boolean; formula?: string | null; dropdown_values?: string[] }[];
   preview_rows: Record<string, unknown>[];
@@ -291,7 +291,7 @@ export default function BrowserConverter() {
             <div className="tabs">
               {result.sheets.map((s, i) => (
                 <button key={s.table_name + i} className={`tab ${i === tab ? 'active' : ''}`} onClick={() => setTab(i)}>
-                  {s.sheet_name} <span className="meta">({s.row_count} rows)</span>
+                  {s.sheet_name} <span className="meta">({s.row_count} rows{s.segment_index && s.segment_index > 1 && s.range ? ` · ${s.range}` : ''})</span>
                   {!s.suggested_include && <span className="pill excluded">excluded</span>}
                 </button>
               ))}

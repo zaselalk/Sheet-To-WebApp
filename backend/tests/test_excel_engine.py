@@ -237,3 +237,63 @@ def test_hidden_subtotal_footnote_rows_excluded_and_hidden_column_flagged():
     assert [r["id"] for r in sheet["rows"]] == [1, 3]
     helper = next(c for c in sheet["columns"] if c["name"] == "helper")
     assert helper["hidden"] is True
+
+
+def test_vertical_segmentation_splits_on_blank_bands():
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Report"
+    ws.append(["id", "name"])
+    ws.append([1, "a"])
+    ws.append([2, "b"])
+    ws.append([])
+    ws.append([])
+    ws.append(["code", "city"])
+    ws.append(["X1", "Oslo"])
+    ws.append(["X2", "Lima"])
+    parsed = _parse_wb(wb)
+    assert len(parsed["sheets"]) == 2
+    first, second = parsed["sheets"]
+    assert first["segment_index"] == 1 and second["segment_index"] == 2
+    assert first["range"] == "A1:B3"
+    assert [c["name"] for c in first["columns"]] == ["id", "name"]
+    assert [c["name"] for c in second["columns"]] == ["code", "city"]
+    assert second["row_count"] == 2
+    assert first["table_name"] != second["table_name"]
+
+
+def test_excel_table_blocks_side_by_side():
+    from openpyxl import Workbook
+    from openpyxl.worksheet.table import Table
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Data"
+    ws.append(["id", "name", None, "code", "city"])
+    ws.append([1, "a", None, "X1", "Oslo"])
+    ws.append([2, "b", None, "X2", "Lima"])
+    ws.add_table(Table(displayName="PeopleTable", ref="A1:B3"))
+    ws.add_table(Table(displayName="CitiesTable", ref="D1:E3"))
+    parsed = _parse_wb(wb)
+    assert len(parsed["sheets"]) == 2
+    assert [c["name"] for c in parsed["sheets"][0]["columns"]] == ["id", "name"]
+    assert [c["name"] for c in parsed["sheets"][1]["columns"]] == ["code", "city"]
+    assert parsed["sheets"][1]["range"] == "D1:E3"
+
+
+def test_transposed_form_sheet_classified():
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "OrderForm"
+    ws.append(["Field", "Value"])
+    ws.append(["Customer Name", "Acme Corp"])
+    ws.append(["Order Date", "2026-01-15"])
+    ws.append(["Quantity Ordered", 12])
+    ws.append(["Unit Price", 9.5])
+    ws.append(["Delivery City", "Oslo"])
+    ws.append(["Priority Level", "High"])
+    parsed = _parse_wb(wb)
+    sheet = parsed["sheets"][0]
+    assert sheet["classification"] == "form"
+    assert sheet["suggested_include"] is False

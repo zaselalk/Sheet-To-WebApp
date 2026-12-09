@@ -53,13 +53,19 @@ def _is_formula(v: Any) -> bool:
     return isinstance(v, str) and v.startswith("=")
 
 
-def _find_header_row(ws) -> int:
-    best_row, best_score = 1, -1
-    max_scan = min(10, ws.max_row or 1)
-    for r in range(1, max_scan + 1):
+def _find_header_row(ws, row_lo: int = 1, row_hi: int | None = None,
+                     col_lo: int = 1, col_hi: int | None = None) -> tuple[int, bool]:
+    """Best header row within bounds; returns (row, found_candidate)."""
+    if row_hi is None:
+        row_hi = ws.max_row or 1
+    if col_hi is None:
+        col_hi = ws.max_column or 0
+    best_row, best_score, found = row_lo, -1, False
+    max_scan = min(row_lo + 9, row_hi)
+    for r in range(row_lo, max_scan + 1):
         text_cells = 0
         filled = 0
-        for c in range(1, (ws.max_column or 0) + 1):
+        for c in range(col_lo, col_hi + 1):
             v = ws.cell(row=r, column=c).value
             if v is None or (isinstance(v, str) and v.strip() == ""):
                 continue
@@ -68,10 +74,11 @@ def _find_header_row(ws) -> int:
                 text_cells += 1
         # header row: at least 2 text cells, mostly text, prefer earliest on ties
         if text_cells >= 2 and filled and text_cells / filled >= 0.6:
+            found = True
             score = text_cells * 10 - r
             if score > best_score:
                 best_row, best_score = r, score
-    return best_row
+    return best_row, found
 
 
 def _clean_headers(raw: list[Any], n_cols: int) -> list[str]:
@@ -190,6 +197,19 @@ def _classify_sheet(sheet_name: str, columns: list[dict], rows: list[dict],
         return "lookup"
     if not rows:
         return "dashboard" if "dashboard" in sheet_name.strip().lower() else "empty"
+    # Transposed form layout: short unique text labels in col 1, mixed-type
+    # values in col 2 (a lookup table's second column is uniformly text).
+    if len(columns) == 2 and len(rows) >= 5:
+        first_name, second_name = columns[0]["name"], columns[1]["name"]
+        first_vals = [r.get(first_name) for r in rows if r.get(first_name) is not None]
+        second_vals = [r.get(second_name) for r in rows if r.get(second_name) is not None]
+        first_strs = [v for v in first_vals if isinstance(v, str)]
+        if (len(first_strs) >= 0.8 * max(1, len(first_vals))
+                and len(set(map(str, first_strs))) >= 0.7 * max(1, len(first_strs))
+                and (sum(len(t.strip()) for t in first_strs) / max(1, len(first_strs))) <= 40
+                and len(second_vals) >= 0.7 * len(rows)
+                and len({type(v).__name__ for v in second_vals}) >= 2):
+            return "form"
     texts = [v for r in rows for v in list(r.values())[:3] if isinstance(v, str)]
     long_ratio = (sum(1 for t in texts if len(t.strip()) > 60) / len(texts)) if texts else 0.0
     name = sheet_name.strip().lower()
@@ -308,6 +328,104 @@ def _referenced_sheets(wb) -> set[str]:
     return refs
 
 
+def _excel_table_blocks(ws) -> list[dict]:
+    """Blocks from Excel Tables (ListObjects): authoritative ranges."""
+    from openpyxl.utils import range_boundaries
+    blocks = []
+    try:
+        names = list(ws.tables.keys())
+    except Exception:
+        return []
+    for name in names:
+        try:
+            tbl = ws.tables[name]
+        except Exception:
+            continue
+        ref = getattr(tbl, "ref", None) or (tbl if isinstance(tbl, str) else None)
+        if not ref:
+            continue
+        try:
+            min_col, min_row, max_col, max_row = range_boundaries(ref)
+        except Exception:
+            continue
+        header_count = int(getattr(tbl, "headerRowCount", 1) or 1) if not isinstance(tbl, str) else 1
+        totals = int(getattr(tbl, "totalsRowCount", 0) or 0) if not isinstance(tbl, str) else 0
+        blocks.append({
+            "min_row": min_row, "max_row": max_row - totals,
+            "min_col": min_col, "max_col": max_col,
+            "header_row": min_row + header_count - 1, "kind": "excel_table",
+        })
+    blocks.sort(key=lambda b: (b["min_row"], b["min_col"]))
+    return blocks
+
+
+def _vertical_blocks(ws, data_rows: list[int], n_cols: int) -> list[dict]:
+    """Split a sheet into row bands separated by >=2 blank rows.
+
+    Tiny bands (<3 data rows) merge into a neighbour; bands without a
+    plausible header row merge into the previous band (or lead into the
+    next). Falls back to one full-width block when nothing splits cleanly.
+    """
+    if not data_rows:
+        return []
+    bands: list[list[int]] = []
+    start = prev = data_rows[0]
+    for r in data_rows[1:]:
+        if r - prev - 1 >= 2:
+            bands.append([start, prev])
+            start = r
+        prev = r
+    bands.append([start, prev])
+
+    def _count(lo, hi):
+        return sum(1 for r in data_rows if lo <= r <= hi)
+
+    # merge tiny bands (<3 data rows) into a neighbour
+    merged: list[list[int]] = []
+    for lo, hi in bands:
+        if merged and _count(lo, hi) < 3:
+            merged[-1][1] = hi
+        elif merged and _count(merged[-1][0], merged[-1][1]) < 3:
+            merged[-1][0] = lo
+            merged[-1][1] = hi
+        else:
+            merged.append([lo, hi])
+    bands = merged
+
+    blocks: list[dict] = []
+    pending_start = None
+    for lo, hi in bands:
+        header_row, found = _find_header_row(ws, lo, hi, 1, n_cols)
+        # A following band only starts a new table when its header sits at the
+        # top of the band (title rows above it are already merged in). Bands
+        # whose "header" appears deep inside are layout/model content, not
+        # tables — if even the first band fails this, keep legacy behaviour.
+        qualified = found and header_row - lo <= 2
+        if not qualified:
+            if not blocks and pending_start is None:
+                hdr, _f = _find_header_row(ws, 1, ws.max_row or 1, 1, n_cols)
+                return [{"min_row": data_rows[0], "max_row": data_rows[-1],
+                         "min_col": 1, "max_col": n_cols,
+                         "header_row": hdr, "kind": "vertical_band"}]
+            if blocks:
+                blocks[-1]["max_row"] = hi
+            elif pending_start is None:
+                pending_start = lo
+            continue
+        blocks.append({
+            "min_row": pending_start if pending_start is not None else lo,
+            "max_row": hi, "min_col": 1, "max_col": n_cols,
+            "header_row": header_row, "kind": "vertical_band",
+        })
+        pending_start = None
+    if not blocks:
+        header_row, _found = _find_header_row(ws, 1, ws.max_row or 1, 1, n_cols)
+        blocks = [{"min_row": data_rows[0], "max_row": data_rows[-1],
+                   "min_col": 1, "max_col": n_cols,
+                   "header_row": header_row, "kind": "vertical_band"}]
+    return blocks
+
+
 def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]:
     macros = detect_macros(data)
     if filename.lower().endswith(".csv"):
@@ -316,76 +434,109 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
     wb = load_workbook(io.BytesIO(data), data_only=False)
     ref_sheets = _referenced_sheets(wb)
 
-    # ---- pass 1: raw sheets -------------------------------------------------
+    # ---- pass 1: raw sheets, segmented into blocks --------------------------
     raw_sheets: list[dict[str, Any]] = []
     for ws in wb.worksheets:
-        header_row = _find_header_row(ws)
         n_cols = ws.max_column or 0
         if n_cols == 0:
             continue
-        header_vals = [ws.cell(row=header_row, column=c).value for c in range(1, n_cols + 1)]
-        headers = _clean_headers(header_vals, n_cols)
-        headers = _apply_group_header(ws, header_row, headers)
         validations = _validation_map(wb, ws)
-        if validations:
-            # extend n_cols coverage: headers beyond max_column ignored by openpyxl
-            pass
-        raw_rows: list[dict[str, Any]] = []
-        eval_rows: list[dict[str, Any]] = []  # incl. totals rows, for $B$99-style refs
-        for r in range(header_row + 1, (ws.max_row or 0) + 1):
+        hidden_cols = {
+            get_column_letter(ci) for ci in range(1, n_cols + 1)
+            if getattr(ws.column_dimensions.get(get_column_letter(ci)), "hidden", False)
+        }
+        # Pre-scan every non-blank row once; blocks then share these entries.
+        entries_by_row: dict[int, dict[str, Any]] = {}
+        for r in range(1, (ws.max_row or 0) + 1):
             values = [ws.cell(row=r, column=c).value for c in range(1, n_cols + 1)]
             if all(v is None or (isinstance(v, str) and v.strip() == "") for v in values):
                 continue
-            formulas_flag = [_is_formula(v) for v in values]
-            by_letter = {get_column_letter(i + 1): v for i, v in enumerate(values)}
-            entry = {
+            entries_by_row[r] = {
                 "excel_row": r,
-                "by_letter": by_letter,
+                "by_letter": {get_column_letter(i + 1): v for i, v in enumerate(values)},
                 "values": values,
-                "formulas": formulas_flag,
+                "formulas": [_is_formula(v) for v in values],
             }
-            eval_rows.append(entry)
-            dim = ws.row_dimensions.get(r) if hasattr(ws.row_dimensions, "get") else None
-            hidden_row = bool(dim and getattr(dim, "hidden", False))
-            footnote_row = len(raw_rows) >= 1 and _is_footnote_row(values, n_cols)
-            if hidden_row or footnote_row or _is_totals_row(values, formulas_flag):
-                continue
-            raw_rows.append(entry)
-        # trim trailing all-blank generated columns from headers if > data
-        # (keep columns that have a header name or any data/validation)
-        keep = []
-        for ci in range(n_cols):
-            has_val = any(rw["values"][ci] is not None for rw in raw_rows)
-            has_header = bool(header_vals[ci]) if ci < len(header_vals) else False
-            if has_val or has_header or (ci + 1) in validations:
-                keep.append(ci)
-        if not keep:
-            keep = list(range(n_cols))
-        raw_sheets.append({
-            "sheet_name": ws.title,
-            "header_row": header_row,
-            "headers_all": headers,
-            "keep_idx": keep,
-            "validations": validations,  # 1-based col -> values
-            "raw_rows": raw_rows,
-            "eval_rows": eval_rows,
-            "chart_count": len(getattr(ws, "_charts", []) or []),
-            "hidden_cols": {
-                get_column_letter(ci) for ci in range(1, n_cols + 1)
-                if getattr(ws.column_dimensions.get(get_column_letter(ci)), "hidden", False)
-            },
-            "is_lookup_source": ws.title in ref_sheets and len(keep) <= 2,
-        })
+        if not entries_by_row:
+            # Chart-only / empty sheet: emit one empty segment so it stays
+            # visible (and excludable) in Review instead of vanishing.
+            blocks = [{"min_row": 1, "max_row": 1, "min_col": 1,
+                       "max_col": max(1, n_cols), "header_row": 1, "kind": "empty"}]
+            sheet_eval_rows: list[dict[str, Any]] = []
+            header_vals = [ws.cell(row=1, column=c).value for c in range(1, n_cols + 1)]
+            headers = _clean_headers(header_vals, n_cols)
+            raw_sheets.append({
+                "sheet_name": ws.title, "segment_index": 1,
+                "range": f"A1:{get_column_letter(max(1, n_cols))}1",
+                "header_row": 1, "headers_all": headers, "keep_idx": [0],
+                "validations": validations, "raw_rows": [],
+                "eval_rows": sheet_eval_rows,
+                "chart_count": len(getattr(ws, "_charts", []) or []),
+                "hidden_cols": hidden_cols,
+                "is_lookup_source": False,
+            })
+            continue
+        blocks = _excel_table_blocks(ws) or _vertical_blocks(ws, sorted(entries_by_row), n_cols)
+        sheet_eval_rows: list[dict[str, Any]] = []
+        eval_seen: set[int] = set()
+        for seg_idx, block in enumerate(blocks, start=1):
+            header_row = block["header_row"]
+            header_vals = [ws.cell(row=header_row, column=c).value for c in range(1, n_cols + 1)]
+            headers = _clean_headers(header_vals, n_cols)
+            headers = _apply_group_header(ws, header_row, headers)
+            raw_rows: list[dict[str, Any]] = []
+            for r in range(header_row + 1, block["max_row"] + 1):
+                entry = entries_by_row.get(r)
+                if entry is None:
+                    continue
+                if r not in eval_seen:
+                    eval_seen.add(r)
+                    sheet_eval_rows.append(entry)
+                dim = ws.row_dimensions.get(r) if hasattr(ws.row_dimensions, "get") else None
+                hidden_row = bool(dim and getattr(dim, "hidden", False))
+                footnote_row = len(raw_rows) >= 1 and _is_footnote_row(entry["values"], n_cols)
+                if hidden_row or footnote_row or _is_totals_row(entry["values"], entry["formulas"]):
+                    continue
+                raw_rows.append(entry)
+            # keep columns inside this block that have a header, data, or validation
+            keep = []
+            for ci in range(block["min_col"] - 1, block["max_col"]):
+                has_val = any(rw["values"][ci] is not None for rw in raw_rows)
+                has_header = bool(header_vals[ci]) if ci < len(header_vals) else False
+                if has_val or has_header or (ci + 1) in validations:
+                    keep.append(ci)
+            if not keep:
+                keep = list(range(block["min_col"] - 1, block["max_col"]))
+            raw_sheets.append({
+                "sheet_name": ws.title,
+                "segment_index": seg_idx,
+                "range": (f"{get_column_letter(block['min_col'])}{block['min_row']}:"
+                          f"{get_column_letter(block['max_col'])}{block['max_row']}"),
+                "header_row": header_row,
+                "headers_all": headers,
+                "keep_idx": keep,
+                "validations": validations,  # 1-based col -> values
+                "raw_rows": raw_rows,
+                "eval_rows": sheet_eval_rows,
+                "chart_count": len(getattr(ws, "_charts", []) or []),
+                "hidden_cols": hidden_cols,
+                "is_lookup_source": ws.title in ref_sheets and len(keep) <= 2,
+            })
 
     # ---- pass 2: evaluate formulas -----------------------------------------
     tables_ctx: dict[str, list[dict[str, Any]]] = {}
     for rs in raw_sheets:
-        tables_ctx[rs["sheet_name"]] = [
-            {"by_letter": rw["by_letter"], "excel_row": rw["excel_row"],
-             "formulas_by_letter": {
-                 get_column_letter(i + 1): v for i, v in enumerate(rw["values"]) if _is_formula(v)}}
-            for rw in rs.get("eval_rows") or rs["raw_rows"]
-        ]
+        lst = tables_ctx.setdefault(rs["sheet_name"], [])
+        seen_rows = {rw["excel_row"] for rw in lst}
+        for rw in rs.get("eval_rows") or rs["raw_rows"]:
+            if rw["excel_row"] in seen_rows:
+                continue
+            seen_rows.add(rw["excel_row"])
+            lst.append(
+                {"by_letter": rw["by_letter"], "excel_row": rw["excel_row"],
+                 "formulas_by_letter": {
+                     get_column_letter(i + 1): v for i, v in enumerate(rw["values"]) if _is_formula(v)}}
+            )
 
     sheets_out: list[dict[str, Any]] = []
     used_table_names: set[str] = set()
@@ -499,6 +650,8 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
         classification = _classify_sheet(rs["sheet_name"], columns, rows, rs["is_lookup_source"])
         sheets_out.append({
             "sheet_name": rs["sheet_name"],
+            "segment_index": rs.get("segment_index", 1),
+            "range": rs.get("range"),
             "table_name": tname,
             "header_row": rs["header_row"],
             "classification": classification,
@@ -507,7 +660,8 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
             "row_count": len(rows),
             "chart_count": rs["chart_count"],
             "suggested_include": (
-                not rs["is_lookup_source"] and not is_junk_sheet and classification != "notes"
+                not rs["is_lookup_source"] and not is_junk_sheet
+                and classification not in ("notes", "form")
             ),
             "is_lookup_source": rs["is_lookup_source"],
         })
@@ -546,7 +700,7 @@ def _parse_csv(data: bytes, filename: str, macros: list[str]) -> dict[str, Any]:
                         "dropdown_values": [], "is_calculated": False,
                         "formula": None, "formula_base_row": None, "is_pk": is_pk})
     sheet = {"sheet_name": "Sheet1", "table_name": "sheet1", "header_row": 1,
-             "classification": "data",
+             "segment_index": 1, "range": None, "classification": "data",
              "columns": columns, "rows": rows, "row_count": len(rows),
              "chart_count": 0, "suggested_include": True, "is_lookup_source": False}
     return {"filename": filename, "macro_detected": bool(macros), "macros": macros,

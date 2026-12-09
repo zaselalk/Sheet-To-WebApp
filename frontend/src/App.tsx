@@ -9,7 +9,7 @@ type Column = {
 type TableDef = {
   sheet_name: string; table_name: string; columns: Column[];
   relationships?: Rel[]; row_count?: number; suggested_include?: boolean;
-  classification?: string;
+  classification?: string; segment_index?: number; range?: string | null;
   is_lookup_source?: boolean; preview_rows?: Record<string, unknown>[];
   header_row?: number; chart_count?: number;
 };
@@ -334,6 +334,9 @@ function Review({ draft, onCancel, onCreated, setError }: {
   const [err, setErr] = useState('');
 
   const sheet = sheets[tab];
+  const dupSheetNames = new Set(
+    sheets.filter((s, i, a) => a.findIndex((x) => x.sheet_name === s.sheet_name) !== i).map((s) => s.sheet_name),
+  );
 
   const updateCol = (idx: number, patch: Partial<Column>) => {
     setSheets((prev) => prev.map((s, si) => si !== tab ? s : {
@@ -380,7 +383,7 @@ function Review({ draft, onCancel, onCreated, setError }: {
         <div className="tabs">
           {sheets.map((s, i) => (
             <button key={s.table_name} className={`tab ${i === tab ? 'active' : ''}`} onClick={() => setTab(i)}>
-              {s.sheet_name} <span className="meta">({s.row_count ?? s.preview_rows?.length ?? 0} rows{s.chart_count ? `, ${s.chart_count} chart(s)` : ''})</span>{s.is_lookup_source ? ' · lookup list' : ''}
+              {s.sheet_name}{dupSheetNames.has(s.sheet_name) && s.range ? <span className="meta"> · {s.range}</span> : null} <span className="meta">({s.row_count ?? s.preview_rows?.length ?? 0} rows{s.chart_count ? `, ${s.chart_count} chart(s)` : ''})</span>{s.is_lookup_source ? ' · lookup list' : ''}
               {s.classification && s.classification !== 'data' && <span className="pill">{s.classification}</span>}
               {!s.suggested_include && <span className="pill excluded">excluded</span>}
             </button>
@@ -483,6 +486,9 @@ function AppView({ app, setApp, onBack, setError, standalone }: {
   const reimportRef = useRef<HTMLInputElement>(null);
 
   const table: TableDef | undefined = app.tables.find((t) => t.table_name === tableName) || app.tables[0];
+  const dupSheetNames = new Set(
+    app.tables.filter((t, i, a) => a.findIndex((x) => x.sheet_name === t.sheet_name) !== i).map((t) => t.sheet_name),
+  );
   const canEdit = app.role !== 'viewer';
 
   const loadRecords = useCallback(async () => {
@@ -629,7 +635,7 @@ function AppView({ app, setApp, onBack, setError, standalone }: {
           {app.tables.map((t) => (
             <button key={t.table_name} className={`sidebtn ${t.table_name === table.table_name ? 'active' : ''}`}
               onClick={() => setTableName(t.table_name)}>
-              <span>{t.sheet_name}</span><span className="count">{t.row_count ?? ''}</span>
+              <span>{t.sheet_name}{dupSheetNames.has(t.sheet_name) && t.range ? <span className="meta" style={{ color: '#8494b8' }}> · {t.range}</span> : null}</span><span className="count">{t.row_count ?? ''}</span>
             </button>
           ))}
           {table.relationships && table.relationships.length > 0 && (
