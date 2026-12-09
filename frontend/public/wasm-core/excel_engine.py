@@ -1,0 +1,545 @@
+"""Excel (.xlsx/.xlsm/.csv-ish via openpyxl) -> schema + rows inference.
+
+Pipeline: read workbook (formulas kept) -> per sheet find header row ->
+clean headers -> collect raw rows -> evaluate formula cells with the
+formula evaluator -> infer column types / dropdowns / PKs -> suggest
+relationships -> flag macro presence and lookup-only sheets.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import re
+import zipfile
+from datetime import date, datetime, timedelta
+from typing import Any
+
+from openpyxl import load_workbook
+from openpyxl.utils import column_index_from_string, get_column_letter
+
+from . import formula as fx
+
+DATE_STR_RE = re.compile(r"^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2})?)?$")
+DMY_RE = re.compile(r"^(\d{2})-(\d{2})-(\d{4})$")
+
+
+def detect_macros(data: bytes) -> list[str]:
+    """Return macro-related parts inside the xlsx zip, if any."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            return [n for n in z.namelist()
+                    if "vbaProject" in n or n.endswith(".bin") and "vba" in n.lower()]
+    except Exception:
+        return []
+
+
+def slugify(name: str, fallback: str = "table") -> str:
+    s = re.sub(r"[^a-zA-Z0-9]+", "_", str(name).strip().lower()).strip("_")
+    return s or fallback
+
+
+def _norm_value(v: Any) -> Any:
+    if isinstance(v, datetime):
+        return v.date().isoformat() if v.time() == datetime.min.time() else v.isoformat()
+    if isinstance(v, date):
+        return v.isoformat()
+    if isinstance(v, str):
+        s = v.strip()
+        return s if s != "" else None
+    return v
+
+
+def _is_formula(v: Any) -> bool:
+    return isinstance(v, str) and v.startswith("=")
+
+
+def _find_header_row(ws) -> int:
+    best_row, best_score = 1, -1
+    max_scan = min(10, ws.max_row or 1)
+    for r in range(1, max_scan + 1):
+        text_cells = 0
+        filled = 0
+        for c in range(1, (ws.max_column or 0) + 1):
+            v = ws.cell(row=r, column=c).value
+            if v is None or (isinstance(v, str) and v.strip() == ""):
+                continue
+            filled += 1
+            if isinstance(v, str) and not _is_formula(v):
+                text_cells += 1
+        # header row: at least 2 text cells, mostly text, prefer earliest on ties
+        if text_cells >= 2 and filled and text_cells / filled >= 0.6:
+            score = text_cells * 10 - r
+            if score > best_score:
+                best_row, best_score = r, score
+    return best_row
+
+
+def _clean_headers(raw: list[Any], n_cols: int) -> list[str]:
+    headers: list[str] = []
+    seen: dict[str, int] = {}
+    for i in range(n_cols):
+        v = raw[i] if i < len(raw) else None
+        name = str(v).strip() if v is not None and str(v).strip() else f"Column {get_column_letter(i + 1)}"
+        key = name.lower()
+        if key in seen:
+            seen[key] += 1
+            name = f"{name} ({seen[key]})"
+        else:
+            seen[key] = 1
+        headers.append(name)
+    return headers
+
+
+def _is_totals_row(values: list[Any], formulas: list[bool]) -> bool:
+    texts = [str(v).strip().lower() for v in values if isinstance(v, str) and not _is_formula(v)]
+    if texts and any(t.startswith(("total", "grand total", "sum")) for t in texts[:2]):
+        # totals label with nothing that looks like an identifier next to it
+        if len(texts) <= 2:
+            return True
+    non_empty_formulas = [f for f, v in zip(formulas, values) if v is not None]
+    if non_empty_formulas and sum(non_empty_formulas) >= 2 and all(non_empty_formulas):
+        return True
+    return False
+
+
+def _infer_type(values: list[Any]) -> str:
+    vals = [v for v in values if v is not None and v != ""]
+    if not vals:
+        return "text"
+    if all(isinstance(v, bool) for v in vals):
+        return "boolean"
+    if all(isinstance(v, int) and not isinstance(v, bool) for v in vals):
+        return "integer"
+    if all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in vals):
+        return "number"
+    if all(isinstance(v, str) and (DATE_STR_RE.match(v.strip()) or DMY_RE.match(v.strip())) for v in vals):
+        return "date"
+    # numeric strings (messy sheet: salary stored as text)
+    def _is_num(v):
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return True
+        if isinstance(v, str):
+            try:
+                float(v.replace(",", ""))
+                return True
+            except ValueError:
+                return False
+        return False
+
+    if vals and all(_is_num(v) for v in vals):
+        return "number" if any(isinstance(v, float) or (isinstance(v, str) and "." in v)
+                                for v in vals) else "integer"
+    return "text"
+
+
+def _validation_map(wb, ws) -> dict[int, list[str]]:
+    """column index (1-based) -> dropdown values, from data validations."""
+    result: dict[int, list[str]] = {}
+    try:
+        dvs = list(ws.data_validations.dataValidation)
+    except Exception:
+        return result
+    defined = {}
+    try:
+        for name, dn in wb.defined_names.items():
+            defined[name] = dn.attr_text or ""
+    except Exception:
+        pass
+
+    for dv in dvs:
+        f1 = (dv.formula1 or "").strip() if dv.formula1 else ""
+        if not f1:
+            continue
+        values: list[str] = []
+        if f1.startswith('"') and f1.endswith('"'):
+            values = [v.strip() for v in f1.strip('"').split(",")]
+        elif f1 in defined:
+            values = _values_from_ref(wb, defined[f1])
+        elif "!" in f1:
+            values = _values_from_ref(wb, f1)
+        if not values:
+            continue
+        for sq in str(dv.sqref).split():
+            m = re.match(r"\$?([A-Z]+)\$?\d+(?::\$?([A-Z]+)\$?\d+)?", sq.strip())
+            if not m:
+                continue
+            start_col = column_index_from_string(m.group(1))
+            end_col = column_index_from_string(m.group(2)) if m.group(2) else start_col
+            for ci in range(start_col, end_col + 1):
+                result.setdefault(ci, values)
+    return result
+
+
+def _values_from_ref(wb, ref: str) -> list[str]:
+    # e.g. Lists!$A$1:$A$4  or  'My Sheet'!$B$2:$B$9
+    m = re.match(r"(?:'([^']+)'|([A-Za-z0-9_]+))!\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?", ref.strip())
+    if not m:
+        return []
+    sheet = m.group(1) or m.group(2)
+    ws = wb[sheet] if sheet in wb.sheetnames else None
+    if ws is None:
+        return []
+    c1 = column_index_from_string(m.group(3))
+    r1 = int(m.group(4))
+    c2 = column_index_from_string(m.group(5)) if m.group(5) else c1
+    r2 = int(m.group(6)) if m.group(6) else r1
+    out = []
+    for r in range(r1, r2 + 1):
+        for c in range(c1, c2 + 1):
+            v = ws.cell(row=r, column=c).value
+            if v is not None and str(v).strip():
+                out.append(str(v).strip())
+    return out
+
+
+def _referenced_sheets(wb) -> set[str]:
+    """Sheets referenced by defined names (dropdown sources etc.)."""
+    refs: set[str] = set()
+    try:
+        for _name, dn in wb.defined_names.items():
+            text = dn.attr_text or ""
+            for sheet in wb.sheetnames:
+                if sheet in text:
+                    refs.add(sheet)
+    except Exception:
+        pass
+    return refs
+
+
+def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]:
+    macros = detect_macros(data)
+    if filename.lower().endswith(".csv"):
+        return _parse_csv(data, filename, macros)
+
+    wb = load_workbook(io.BytesIO(data), data_only=False)
+    ref_sheets = _referenced_sheets(wb)
+
+    # ---- pass 1: raw sheets -------------------------------------------------
+    raw_sheets: list[dict[str, Any]] = []
+    for ws in wb.worksheets:
+        header_row = _find_header_row(ws)
+        n_cols = ws.max_column or 0
+        if n_cols == 0:
+            continue
+        header_vals = [ws.cell(row=header_row, column=c).value for c in range(1, n_cols + 1)]
+        headers = _clean_headers(header_vals, n_cols)
+        validations = _validation_map(wb, ws)
+        if validations:
+            # extend n_cols coverage: headers beyond max_column ignored by openpyxl
+            pass
+        raw_rows: list[dict[str, Any]] = []
+        eval_rows: list[dict[str, Any]] = []  # incl. totals rows, for $B$99-style refs
+        for r in range(header_row + 1, (ws.max_row or 0) + 1):
+            values = [ws.cell(row=r, column=c).value for c in range(1, n_cols + 1)]
+            if all(v is None or (isinstance(v, str) and v.strip() == "") for v in values):
+                continue
+            formulas_flag = [_is_formula(v) for v in values]
+            by_letter = {get_column_letter(i + 1): v for i, v in enumerate(values)}
+            entry = {
+                "excel_row": r,
+                "by_letter": by_letter,
+                "values": values,
+                "formulas": formulas_flag,
+            }
+            eval_rows.append(entry)
+            if _is_totals_row(values, formulas_flag):
+                continue
+            raw_rows.append(entry)
+        # trim trailing all-blank generated columns from headers if > data
+        # (keep columns that have a header name or any data/validation)
+        keep = []
+        for ci in range(n_cols):
+            has_val = any(rw["values"][ci] is not None for rw in raw_rows)
+            has_header = bool(header_vals[ci]) if ci < len(header_vals) else False
+            if has_val or has_header or (ci + 1) in validations:
+                keep.append(ci)
+        if not keep:
+            keep = list(range(n_cols))
+        raw_sheets.append({
+            "sheet_name": ws.title,
+            "header_row": header_row,
+            "headers_all": headers,
+            "keep_idx": keep,
+            "validations": validations,  # 1-based col -> values
+            "raw_rows": raw_rows,
+            "eval_rows": eval_rows,
+            "chart_count": len(getattr(ws, "_charts", []) or []),
+            "is_lookup_source": ws.title in ref_sheets and len(keep) <= 2,
+        })
+
+    # ---- pass 2: evaluate formulas -----------------------------------------
+    tables_ctx: dict[str, list[dict[str, Any]]] = {}
+    for rs in raw_sheets:
+        tables_ctx[rs["sheet_name"]] = [
+            {"by_letter": rw["by_letter"], "excel_row": rw["excel_row"],
+             "formulas_by_letter": {
+                 get_column_letter(i + 1): v for i, v in enumerate(rw["values"]) if _is_formula(v)}}
+            for rw in rs.get("eval_rows") or rs["raw_rows"]
+        ]
+
+    sheets_out: list[dict[str, Any]] = []
+    used_table_names: set[str] = set()
+    for rs in raw_sheets:
+        keep = rs["keep_idx"]
+        headers = [rs["headers_all"][i] for i in keep]
+        letters = [get_column_letter(i + 1) for i in keep]
+        rows: list[dict[str, Any]] = []
+        col_formula: dict[int, tuple[str, int]] = {}  # keep_idx pos -> (formula, base_row)
+        for rw in rs["raw_rows"]:
+            ctx = {
+                "by_letter": rw["by_letter"],
+                "formulas_by_letter": {
+                    get_column_letter(i + 1): v
+                    for i, v in enumerate(rw["values"]) if _is_formula(v)},
+                "base_row": rw["excel_row"],
+                "current_table": rs["sheet_name"],
+                "current_excel_row": rw["excel_row"],
+                "tables": tables_ctx,
+            }
+            row: dict[str, Any] = {}
+            for pos, ci in enumerate(keep):
+                raw = rw["values"][ci]
+                if _is_formula(raw):
+                    col_formula.setdefault(pos, (raw, rw["excel_row"]))
+                    row[headers[pos]] = _norm_value(fx.evaluate(raw, ctx))
+                else:
+                    row[headers[pos]] = _norm_value(raw)
+            rows.append(row)
+
+        columns: list[dict[str, Any]] = []
+        pk_chosen: int | None = None
+        for pos, ci in enumerate(keep):
+            col_1based = ci + 1
+            dropdown = rs["validations"].get(col_1based)
+            vals = [r[headers[pos]] for r in rows]
+            is_formula_col = pos in col_formula
+            formula_text, base_row = col_formula.get(pos, (None, None))
+            ctype = _infer_type(vals)
+            # Mixed date representations in a date-named column (real files do
+            # this): Excel serial ints + ISO strings + DD-MM-YYYY text.
+            # Normalise every value to ISO when the whole column converts.
+            if not dropdown and "date" in headers[pos].lower():
+                nn = [v for v in vals if v is not None]
+                dash_fmt = "%d-%m-%Y"
+                for v in nn:
+                    if isinstance(v, str) and (m := DMY_RE.match(v.strip())):
+                        if int(m.group(2)) > 12:
+                            dash_fmt = "%m-%d-%Y"
+                            break
+                def _to_iso(v):
+                    if isinstance(v, (int, float)) and not isinstance(v, bool) and 20000 < v < 80000:
+                        return (date(1899, 12, 30) + timedelta(days=int(v))).isoformat()
+                    if isinstance(v, str):
+                        s = v.strip()
+                        if DATE_STR_RE.match(s):
+                            return s[:10]
+                        if DMY_RE.match(s):
+                            try:
+                                return datetime.strptime(s, dash_fmt).date().isoformat()
+                            except ValueError:
+                                return None
+                    return None
+
+                if nn and all(_to_iso(v) is not None for v in nn):
+                    for r in rows:
+                        if r.get(headers[pos]) is not None:
+                            r[headers[pos]] = _to_iso(r[headers[pos]])
+                    ctype = "date"
+            if dropdown:
+                ctype = "enum"
+            columns.append({
+                "name": headers[pos],
+                "label": headers[pos],
+                "type": ctype,
+                "letter": letters[pos],
+                "dropdown_values": dropdown or [],
+                "is_calculated": bool(is_formula_col),
+                "formula": formula_text,
+                "formula_base_row": base_row,
+                "is_pk": False,
+            })
+        # PK suggestion: *_id / id column that is unique & non-null, else first unique col
+        candidates = []
+        for pos, col in enumerate(columns):
+            vals = [r[col["name"]] for r in rows if r.get(col["name"]) is not None]
+            if vals and len(set(map(str, vals))) == len(vals):
+                candidates.append(pos)
+        for pos in candidates:
+            lname = columns[pos]["name"].strip().lower()
+            if lname == "id" or lname.endswith("_id") or lname.endswith(" id"):
+                pk_chosen = pos
+                break
+        if pk_chosen is None and candidates:
+            pk_chosen = candidates[0]
+        if pk_chosen is not None:
+            columns[pk_chosen]["is_pk"] = True
+
+        base_slug = slugify(rs["sheet_name"])
+        tname, n = base_slug, 2
+        while tname in used_table_names:
+            tname = f"{base_slug}_{n}"
+            n += 1
+        used_table_names.add(tname)
+
+        # Sheets with no data rows, or a single stray column with a handful of
+        # rows (Power View / dashboard / notes sheets), are almost never data
+        # tables — suggest excluding them (user can still tick them back on).
+        is_junk_sheet = len(rows) == 0 or (len(columns) <= 1 and len(rows) <= 5)
+        sheets_out.append({
+            "sheet_name": rs["sheet_name"],
+            "table_name": tname,
+            "header_row": rs["header_row"],
+            "columns": columns,
+            "rows": rows,
+            "row_count": len(rows),
+            "chart_count": rs["chart_count"],
+            "suggested_include": not rs["is_lookup_source"] and not is_junk_sheet,
+            "is_lookup_source": rs["is_lookup_source"],
+        })
+
+    relationships = suggest_relationships(sheets_out)
+    return {
+        "filename": filename,
+        "macro_detected": bool(macros),
+        "macros": macros,
+        "sheets": sheets_out,
+        "relationships": relationships,
+    }
+
+
+def _parse_csv(data: bytes, filename: str, macros: list[str]) -> dict[str, Any]:
+    text = data.decode("utf-8-sig", errors="replace")
+    reader = list(csv.reader(io.StringIO(text)))
+    if not reader:
+        return {"filename": filename, "macro_detected": False, "macros": [],
+                "sheets": [], "relationships": []}
+    headers = _clean_headers(reader[0], len(reader[0]))
+    rows = []
+    for raw in reader[1:]:
+        if all(not c.strip() for c in raw):
+            continue
+        rows.append({headers[i]: _norm_value(raw[i] if i < len(raw) else None)
+                     for i in range(len(headers))})
+    columns = []
+    pk_done = False
+    for h in headers:
+        vals = [r[h] for r in rows]
+        is_pk = False
+        if not pk_done and h.strip().lower().endswith("_id") and len(set(map(str, vals))) == len(vals) and vals:
+            is_pk = pk_done = True
+        columns.append({"name": h, "label": h, "type": _infer_type(vals), "letter": "",
+                        "dropdown_values": [], "is_calculated": False,
+                        "formula": None, "formula_base_row": None, "is_pk": is_pk})
+    sheet = {"sheet_name": "Sheet1", "table_name": "sheet1", "header_row": 1,
+             "columns": columns, "rows": rows, "row_count": len(rows),
+             "chart_count": 0, "suggested_include": True, "is_lookup_source": False}
+    return {"filename": filename, "macro_detected": bool(macros), "macros": macros,
+            "sheets": [sheet], "relationships": []}
+
+
+def _singular(name: str) -> str:
+    s = slugify(name)
+    if s.endswith("ies"):
+        return s[:-3] + "y"
+    if s.endswith("s"):
+        return s[:-1]
+    return s
+
+
+def _is_id_like(name: str) -> bool:
+    s = slugify(name)
+    return s == "id" or s.endswith("_id")
+
+
+def _formula_key_column(formula: str, sheet: dict) -> str | None:
+    """For =VLOOKUP(C2,...) / XLOOKUP(C2,...) return the header of the key column."""
+    m = re.search(r"(?:VLOOKUP|XLOOKUP)\s*\(\s*\$?([A-Za-z]{1,3})\$?\d+", formula, re.IGNORECASE)
+    if not m:
+        return None
+    letter = m.group(1).upper()
+    for col in sheet["columns"]:
+        if (col.get("letter") or "").upper() == letter:
+            return col["name"]
+    return None
+
+
+def suggest_relationships(sheets: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    # index target PK columns + value sets
+    targets: list[dict[str, Any]] = []
+    for sh in sheets:
+        if not sh["suggested_include"]:
+            continue
+        pk = next((c for c in sh["columns"] if c["is_pk"]), None)
+        if pk:
+            vals = {str(r.get(pk["name"])) for r in sh["rows"] if r.get(pk["name"]) is not None}
+            targets.append({"table": sh["table_name"], "sheet": sh["sheet_name"],
+                            "pk": pk["name"], "values": vals})
+
+    rels: list[dict[str, Any]] = []
+    seen: set[tuple] = set()
+
+    def add(frm_t, frm_c, to_t, to_c, reason):
+        key = (frm_t, frm_c, to_t, to_c)
+        if key not in seen and frm_t != to_t:
+            seen.add(key)
+            rels.append({"from_table": frm_t, "from_column": frm_c,
+                         "to_table": to_t, "to_column": to_c, "reason": reason})
+
+    for sh in sheets:
+        if not sh["suggested_include"]:
+            continue
+        for col in sh["columns"]:
+            if col["is_pk"]:
+                continue
+            cname = col["name"]
+            # formula-driven (VLOOKUP/XLOOKUP/INDEX+MATCH referencing another
+            # sheet): the FK is the lookup-key column, not the result column.
+            # Aggregate formulas (SUMIF/COUNTIF/...) are NOT relationships.
+            if col.get("formula"):
+                f = col["formula"]
+                key_col = _formula_key_column(f, sh)
+                m = re.search(r"MATCH\s*\(\s*\$?([A-Za-z]{1,3})\$?\d+", f, re.IGNORECASE)
+                if key_col is None and m:
+                    letter = m.group(1).upper()
+                    key_col = next((c["name"] for c in sh["columns"]
+                                    if (c.get("letter") or "").upper() == letter), None)
+                if key_col:
+                    for other in sheets:
+                        if other["sheet_name"] != sh["sheet_name"] and other["sheet_name"] in f:
+                            pk = next((c for c in other["columns"] if c["is_pk"]), other["columns"][0] if other["columns"] else None)
+                            if pk:
+                                add(sh["table_name"], key_col, other["table_name"], pk["name"],
+                                    "Formula looks up this sheet")
+            # name match with a target PK (id-like columns only, to avoid
+            # matching shared dimension columns like "city")
+            if _is_id_like(cname):
+                for t in targets:
+                    if cname == t["pk"]:
+                        add(sh["table_name"], cname, t["table"], t["pk"], "Column name matches target key")
+            # *_id naming matching a table name
+            low = slugify(cname)
+            if low.endswith("_id"):
+                stem = low[:-3]
+                for other in sheets:
+                    if other["table_name"] == sh["table_name"]:
+                        continue
+                    if stem in (other["table_name"], _singular(other["table_name"]),
+                                slugify(other["sheet_name"]), _singular(other["sheet_name"])):
+                        pk = next((c for c in other["columns"] if c["is_pk"]), None)
+                        if pk:
+                            add(sh["table_name"], cname, other["table_name"], pk["name"],
+                                "Name suggests a link to this table")
+            # value-overlap inference (id-like columns only)
+            if _is_id_like(cname):
+                vals = {str(r.get(cname)) for r in sh["rows"] if r.get(cname) is not None}
+                if len(vals) >= 2:
+                    for t in targets:
+                        if t["table"] == sh["table_name"] or not t["values"]:
+                            continue
+                        if not (_is_id_like(t["pk"]) or _is_id_like(cname)):
+                            continue
+                        overlap = len(vals & t["values"]) / len(vals)
+                        if overlap >= 0.8:
+                            add(sh["table_name"], cname, t["table"], t["pk"],
+                                "Values match the target key")
+    return rels

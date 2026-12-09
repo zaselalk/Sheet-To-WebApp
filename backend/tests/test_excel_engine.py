@@ -1,0 +1,168 @@
+import io
+import zipfile
+from pathlib import Path
+
+from app import formula as fx
+from app.excel_engine import detect_macros, parse_workbook
+
+SAMPLES = Path(__file__).resolve().parents[2] / "samples"
+
+
+def parse_sample(name):
+    return parse_workbook((SAMPLES / name).read_bytes(), name)
+
+
+def test_chained_formulas_evaluate():
+    ctx = {
+        "by_letter": {"E": 10, "F": 24.99, "H": "=E2*F2", "I": "=ROUND(H2*0.1,2)"},
+        "formulas_by_letter": {"H": "=E2*F2", "I": "=ROUND(H2*0.1,2)"},
+        "base_row": 2, "current_excel_row": 2, "current_table": "Orders", "tables": {},
+    }
+    assert fx.evaluate("=H2+I2", ctx) == fx.evaluate("=E2*F2", ctx) + fx.evaluate("=ROUND(H2*0.1,2)", ctx)
+    assert fx.evaluate("=ROUND(H2*0.1,2)", ctx) == 24.99
+
+
+def test_if_and_arithmetic():
+    ctx = {"by_letter": {"F": 0, "G": 25}, "formulas_by_letter": {},
+           "base_row": 2, "current_excel_row": 2, "current_table": "T", "tables": {}}
+    assert fx.evaluate('=IF(F2<=G2,"Low Stock","OK")', ctx) == "Low Stock"
+
+
+def test_macro_detection():
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("xl/vbaProject.bin", b"fake")
+        z.writestr("[Content_Types].xml", "<x/>")
+    assert detect_macros(buf.getvalue())
+    assert detect_macros((SAMPLES / "01_inventory.xlsx").read_bytes()) == []
+
+
+def test_inventory_sample():
+    p = parse_sample("01_inventory.xlsx")
+    sheets = {s["sheet_name"]: s for s in p["sheets"]}
+    assert p["macro_detected"] is False
+    assert sheets["Lists"]["suggested_include"] is False  # dropdown source sheet
+    products = sheets["Products"]
+    cols = {c["name"]: c for c in products["columns"]}
+    assert cols["category"]["type"] == "enum"
+    assert cols["category"]["dropdown_values"] == ["Electronics", "Office", "Tools", "Furniture"]
+    assert cols["product_id"]["is_pk"] is True
+    assert cols["stock_value"]["is_calculated"] is True
+    assert products["rows"][0]["stock_value"] == 3498.6
+    assert products["rows"][1]["stock_status"] == "Low Stock"
+    assert any(r["from_column"] == "supplier_id" and r["to_table"] == "suppliers"
+               for r in p["relationships"])
+
+
+def test_sales_sample_totals_row_excluded_and_vlookup():
+    p = parse_sample("02_sales.xlsx")
+    orders = next(s for s in p["sheets"] if s["sheet_name"] == "Orders")
+    assert orders["row_count"] == 5  # TOTAL row excluded
+    first = orders["rows"][0]
+    assert first["customer_name"] == "Contoso Retail"  # VLOOKUP evaluated
+    assert first["tax"] == 24.99
+    assert first["grand_total"] == 274.89
+    cols = {c["name"]: c for c in orders["columns"]}
+    assert cols["status"]["type"] == "enum"
+    assert any(r["from_column"] == "customer_id" for r in p["relationships"])
+
+
+def test_messy_sample_header_detection():
+    p = parse_sample("03_messy_realworld.xlsx")
+    emp = next(s for s in p["sheets"] if s["sheet_name"] == "Employees")
+    assert emp["header_row"] == 4
+    assert emp["row_count"] == 5  # blank row + TOTAL row excluded
+    cols = {c["name"]: c for c in emp["columns"]}
+    assert cols["Salary"]["type"] == "integer"  # numeric strings inferred
+    assert any(r["from_column"] == "lead_emp_id" for r in p["relationships"])
+
+
+def _ctx(by_letter, formulas=None, tables=None):
+    return {"by_letter": by_letter, "formulas_by_letter": formulas or {},
+            "base_row": 2, "current_excel_row": 2, "current_table": "T",
+            "tables": tables or {}}
+
+
+def test_year_month_text_on_excel_serial():
+    # 41652 is Excel serial for 2014-01-13 (seen in a real dashboard workbook)
+    ctx = _ctx({"A": 41652})
+    assert fx.evaluate("=YEAR(A2)", ctx) == 2014
+    assert fx.evaluate("=MONTH(A2)", ctx) == 1
+    assert fx.evaluate('=TEXT(A2,"mmm")', ctx) == "Jan"
+
+
+def test_countif_and_sumif():
+    rows = [{"by_letter": {"D": v}, "excel_row": i + 2, "formulas_by_letter": {}}
+            for i, v in enumerate(["Paid", "Pending", "Paid", "Paid"])]
+    ctx = _ctx({"P": "Paid"}, tables={"T": rows})
+    assert fx.evaluate('=COUNTIF($D$2:$D$5,P2)', ctx) == 3
+    num_rows = [{"by_letter": {"H": v}, "excel_row": i + 2, "formulas_by_letter": {}}
+                for i, v in enumerate([10, 30, 45, 29])]
+    ctx2 = _ctx({}, tables={"T": num_rows})
+    assert fx.evaluate('=COUNTIF($H$2:$H$5,"<30")', ctx2) == 2
+
+
+def test_self_referential_range_terminates():
+    # Regression: range resolution used to reset recursion depth, so a
+    # formula aggregating a range containing INDEX/MATCH formulas looped
+    # forever (RecursionError on a real project-tracker template).
+    rows = [
+        {"by_letter": {"A": "x", "B": "=INDEX($B$2:$B$3,MATCH($A2,$A$2:$A$3,0))"},
+         "excel_row": 2, "formulas_by_letter": {"B": "=INDEX($B$2:$B$3,MATCH($A2,$A$2:$A$3,0))"}},
+        {"by_letter": {"A": "y", "B": 7}, "excel_row": 3, "formulas_by_letter": {}},
+    ]
+    ctx = _ctx({"A": "x", "B": "=INDEX($B$2:$B$3,MATCH($A2,$A$2:$A$3,0))"},
+               formulas={"B": "=INDEX($B$2:$B$3,MATCH($A2,$A$2:$A$3,0))"},
+               tables={"T": rows})
+    result = fx.evaluate("=SUM(B2:B3)", ctx)  # must terminate, whatever it returns
+    assert result is None or isinstance(result, (int, float))
+
+
+def test_range_aggregates():
+    # Regression: aggregate regex used to match only "MAX(" leaving the
+    # argument tail dangling -> SyntaxError -> None for every range aggregate.
+    rows = [{"by_letter": {"F": v}, "excel_row": i + 4, "formulas_by_letter": {}}
+            for i, v in enumerate([19500, 10000, 23000])]
+    ctx = _ctx({"F": 19500}, tables={"T": rows})
+    assert fx.evaluate("=MAX(F4:F6)", ctx) == 23000
+    assert fx.evaluate("=SUM(F4:F6)", ctx) == 52500
+    # bounded ranges must respect row limits, not aggregate the whole column
+    assert fx.evaluate("=SUM(F4:F5)", ctx) == 29500
+    assert fx.evaluate("=AVERAGE(F5:F6)", ctx) == 16500
+    assert fx.evaluate("=AVERAGE(F4:F6)", ctx) == 17500
+    assert fx.evaluate("=COUNT(F4:F6)", ctx) == 3
+
+
+def test_iferror_fallback_with_unsupported_inner():
+    ctx = _ctx({"A": 5})
+    assert fx.evaluate("=IFERROR(NETWORKDAYS(A2,A2),-1)", ctx) == -1
+    assert fx.evaluate("=IFERROR(A2*2,-1)", ctx) == 10
+    assert fx.evaluate("=MIN(1,MAX(0,A2-3))", ctx) == 1
+    assert fx.evaluate("=N(A2)+1", ctx) == 6
+
+
+def test_countifs():
+    rows = [{"by_letter": {"D": d, "E": s}, "excel_row": i + 2, "formulas_by_letter": {}}
+            for i, (d, s) in enumerate([("Paid", "Web"), ("Paid", "Store"),
+                                        ("Pending", "Web"), ("Paid", "Web")])]
+    ctx = _ctx({}, tables={"T": rows})
+    assert fx.evaluate('=COUNTIFS($D$2:$D$5,"Paid",$E$2:$E$5,"Web")', ctx) == 2
+
+
+def test_serial_date_column_conversion():
+    import io as _io
+    from openpyxl import Workbook as _WB
+    wb = _WB()
+    ws = wb.active
+    ws.append(["Order Date", "Amount"])
+    ws.append([41652, 10])
+    ws.append([41653, 20])
+    ws.append(["05-02-2014", 30])  # DD-MM-YYYY text in same column (real-file pattern)
+    buf = _io.BytesIO()
+    wb.save(buf)
+    parsed = parse_workbook(buf.getvalue(), "serial.xlsx")
+    sheet = parsed["sheets"][0]
+    col = next(c for c in sheet["columns"] if c["name"] == "Order Date")
+    assert col["type"] == "date"
+    assert sheet["rows"][0]["Order Date"] == "2014-01-13"
+    assert sheet["rows"][2]["Order Date"] == "2014-02-05"

@@ -1,0 +1,18 @@
+services:
+  app:
+    build: .
+    image: sheet-to-webapp-standalone:latest
+    ports:
+      - "${PORT:-8000}:8000"
+    env_file:
+      - .env
+    environment:
+      ETS_MODE: "standalone"
+      ETS_SEED_FILE: "/app/seed.json"
+      DATABASE_URL: "sqlite:////app/data/data.db"
+    volumes:
+      - app-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  app-data:

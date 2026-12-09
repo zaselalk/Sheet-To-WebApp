@@ -1,0 +1,1698 @@
+[
+  {
+    "file": "01_sample-sales-data.xlsx",
+    "status": "OK",
+    "macro_detected": false,
+    "macros": [],
+    "sheets": [
+      {
+        "sheet_name": "Sheet1",
+        "table_name": "sheet1",
+        "header_row": 1,
+        "row_count": 390,
+        "columns_count": 5,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "integer": 3,
+          "text": 1,
+          "number": 1
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Value"
+        ],
+        "sample_first_row": {
+          "Postcode": "2121",
+          "Sales_Rep_ID": 456,
+          "Sales_Rep_Name": "Jane",
+          "Year": 2011,
+          "Value": 84219.49731068664
+        },
+        "seconds": 0.07
+      }
+    ],
+    "relationships": [],
+    "seconds": 0.4
+  },
+  {
+    "file": "02_sales-data-laura.xlsx",
+    "status": "OK",
+    "macro_detected": false,
+    "macros": [],
+    "sheets": [
+      {
+        "sheet_name": "Sheet1",
+        "table_name": "sheet1",
+        "header_row": 1,
+        "row_count": 9999,
+        "columns_count": 5,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "date": 1,
+          "text": 2,
+          "integer": 1,
+          "number": 1
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [],
+        "sample_first_row": {
+          "Date": "2020-12-17",
+          "Product": "Widget",
+          "Colour": "Blue",
+          "Qty": 15,
+          "Price": 5.7
+        },
+        "seconds": 65.84
+      }
+    ],
+    "relationships": [],
+    "seconds": 71.7
+  },
+  {
+    "file": "03_codense-employee.xlsx",
+    "status": "OK",
+    "macro_detected": false,
+    "macros": [],
+    "sheets": [
+      {
+        "sheet_name": "Data",
+        "table_name": "data",
+        "header_row": 1,
+        "row_count": 1000,
+        "columns_count": 14,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 9,
+          "integer": 2,
+          "date": 2,
+          "number": 1
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [],
+        "sample_first_row": {
+          "EEID": "E02387",
+          "Full Name": "Emily Davis",
+          "Job Title": "Sr. Manger",
+          "Department": "IT",
+          "Business Unit": "Research & Development",
+          "Gender": "Female",
+          "Ethnicity": "Black",
+          "Age": 55,
+          "Hire Date": "2016-04-08",
+          "Annual Salary": 141604,
+          "Bonus %": 0.15,
+          "Country": "United States",
+          "City": "Seattle",
+          "Exit Date": "2021-10-16"
+        },
+        "seconds": 0.16
+      }
+    ],
+    "relationships": [],
+    "seconds": 0.7
+  },
+  {
+    "file": "04_codense-sales-2.xlsx",
+    "status": "OK",
+    "macro_detected": false,
+    "macros": [],
+    "sheets": [
+      {
+        "sheet_name": "sales data",
+        "table_name": "sales_data",
+        "header_row": 1,
+        "row_count": 1000,
+        "columns_count": 17,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 6,
+          "date": 2,
+          "integer": 4,
+          "number": 5
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Order ID"
+        ],
+        "sample_first_row": {
+          "Region": "Middle East and North Africa",
+          "Country": "Libya",
+          "Item Type": "Cosmetics",
+          "Rep Name": "Lauren Marshall",
+          "Sales Channel": "Offline",
+          "Order Priority": "M",
+          "Order Date": "2014-10-18",
+          "Order ID": 686800706,
+          "Ship Date": "2014-10-31",
+          "Units Sold": 8446,
+          "Unit Price": 437.2,
+          "Unit Cost": 263.33,
+          "Total Revenue": 3692591.2,
+          "Total Cost": 2224085.18,
+          "Total Profit": 1468506.02,
+          "Order_Year": 2014,
+          "Order_Month": 10
+        },
+        "seconds": 0.16
+      }
+    ],
+    "relationships": [],
+    "seconds": 0.5
+  },
+  {
+    "file": "05_inventory-data.xlsx",
+    "status": "OK",
+    "macro_detected": false,
+    "macros": [],
+    "sheets": [
+      {
+        "sheet_name": "Past Orders",
+        "table_name": "past_orders",
+        "header_row": 1,
+        "row_count": 33919,
+        "columns_count": 3,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "date": 1,
+          "text": 1,
+          "number": 1
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [],
+        "sample_first_row": {
+          "Order Date": "2019-11-19",
+          "SKU ID": "3084CA",
+          "Order Quantity": 1
+        },
+        "seconds": 1.73
+      },
+      {
+        "sheet_name": "Stock",
+        "table_name": "stock",
+        "header_row": 1,
+        "row_count": 303,
+        "columns_count": 6,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 2,
+          "number": 2,
+          "integer": 2
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "SKU ID"
+        ],
+        "sample_first_row": {
+          "SKU ID": "1009AA",
+          "Current Stock Quantity": 7210,
+          "Units (Nos/Kg)": "Kg",
+          "Average Lead Time (days)": 30,
+          "Maximum Lead Time (days)": 48,
+          "Unit Price": 28.76326
+        },
+        "seconds": 1.73
+      }
+    ],
+    "relationships": [
+      {
+        "from_table": "past_orders",
+        "from_column": "SKU ID",
+        "to_table": "stock",
+        "to_column": "SKU ID",
+        "reason": "Column name matches target key"
+      }
+    ],
+    "seconds": 2.3
+  },
+  {
+    "file": "06_supplier-quality.xlsx",
+    "status": "OK",
+    "macro_detected": false,
+    "macros": [],
+    "sheets": [
+      {
+        "sheet_name": "Info",
+        "table_name": "info",
+        "header_row": 1,
+        "row_count": 5,
+        "columns_count": 1,
+        "chart_count": 0,
+        "suggested_include": false,
+        "type_counts": {
+          "text": 1
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Column B"
+        ],
+        "sample_first_row": {
+          "Column B": "This workbook and related data is provided by Obvience."
+        },
+        "seconds": 0.24
+      },
+      {
+        "sheet_name": "Supplier Quality ",
+        "table_name": "supplier_quality",
+        "header_row": 1,
+        "row_count": 2,
+        "columns_count": 1,
+        "chart_count": 0,
+        "suggested_include": false,
+        "type_counts": {
+          "text": 1
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Column Z"
+        ],
+        "sample_first_row": {
+          "Column Z": "Power View can only print one sheet at a time."
+        },
+        "seconds": 0.24
+      },
+      {
+        "sheet_name": "Top Bottom Analysis",
+        "table_name": "top_bottom_analysis",
+        "header_row": 1,
+        "row_count": 2,
+        "columns_count": 1,
+        "chart_count": 0,
+        "suggested_include": false,
+        "type_counts": {
+          "text": 1
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Column Z"
+        ],
+        "sample_first_row": {
+          "Column Z": "Power View can only print one sheet at a time."
+        },
+        "seconds": 0.24
+      },
+      {
+        "sheet_name": "Downtime Analysis",
+        "table_name": "downtime_analysis",
+        "header_row": 1,
+        "row_count": 2,
+        "columns_count": 1,
+        "chart_count": 0,
+        "suggested_include": false,
+        "type_counts": {
+          "text": 1
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Column Z"
+        ],
+        "sample_first_row": {
+          "Column Z": "Power View can only print one sheet at a time."
+        },
+        "seconds": 0.24
+      },
+      {
+        "sheet_name": "Sheet2",
+        "table_name": "sheet2",
+        "header_row": 3,
+        "row_count": 43,
+        "columns_count": 4,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 1,
+          "integer": 3
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Total Defect Qty"
+        ],
+        "sample_first_row": {
+          "Row Labels": "2013",
+          "Total Defect Qty": 23027902,
+          "Total Defect Qty Goal": null,
+          "Total Defect Qty Status": -1
+        },
+        "seconds": 0.24
+      }
+    ],
+    "relationships": [],
+    "seconds": 0.7
+  },
+  {
+    "file": "07_purchase-orders.xlsx",
+    "status": "OK",
+    "macro_detected": false,
+    "macros": [],
+    "sheets": [
+      {
+        "sheet_name": "Data",
+        "table_name": "data",
+        "header_row": 3,
+        "row_count": 94,
+        "columns_count": 20,
+        "chart_count": 6,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 10,
+          "integer": 5,
+          "number": 3,
+          "date": 2
+        },
+        "calc_columns": 5,
+        "calc_formulas": [
+          "=E4*F4",
+          "=MAX(F4:F97)",
+          "=COUNTIF($D$4:$D$97,P14)",
+          "=Q14/94",
+          "=S4/10"
+        ],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Order No."
+        ],
+        "sample_first_row": {
+          "Supplier": "Hulkey Fasteners",
+          "Order No.": "Aug11001",
+          "Item No.": 1122,
+          "Item Description": "Airframe fasteners",
+          "Item Cost": 4.25,
+          "Quantity": 19500,
+          "Cost per order": 82875.0,
+          "A/P Terms (Months)": 30,
+          "Order Date": "2011-08-05",
+          "Arrival Date": "2011-08-13",
+          "Cost per order (2)": 68.75,
+          "Column M": 1,
+          "Smallest QTY": "Largest QTY",
+          "=MIN(F4:F97)": null,
+          "Column Q": null,
+          "Max Cost per order": "UL",
+          "=MAX(G4:G97)": 130000,
+          "Column AI": null,
+          "0": 13000,
+          "0 (2)": 42
+        },
+        "seconds": 1.15
+      },
+      {
+        "sheet_name": "Mean",
+        "table_name": "mean",
+        "header_row": 1,
+        "row_count": 97,
+        "columns_count": 2,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 1,
+          "number": 1
+        },
+        "calc_columns": 1,
+        "calc_formulas": [
+          "= COUNT(B2:B95)"
+        ],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Observation"
+        ],
+        "sample_first_row": {
+          "Observation": "x1",
+          "Cost per order": 2700
+        },
+        "seconds": 1.15
+      },
+      {
+        "sheet_name": "Median",
+        "table_name": "median",
+        "header_row": 1,
+        "row_count": 94,
+        "columns_count": 4,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "integer": 1,
+          "number": 2,
+          "text": 1
+        },
+        "calc_columns": 1,
+        "calc_formulas": [
+          "=B48"
+        ],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Rank"
+        ],
+        "sample_first_row": {
+          "Rank": 1,
+          "Cost per order": 68.75,
+          "Column C": null,
+          "Column D": null
+        },
+        "seconds": 1.15
+      },
+      {
+        "sheet_name": "Variance",
+        "table_name": "variance",
+        "header_row": 1,
+        "row_count": 97,
+        "columns_count": 4,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 2,
+          "number": 2
+        },
+        "calc_columns": 3,
+        "calc_formulas": [
+          "= COUNT(B2:B95)",
+          "=B2-$B$99",
+          "=C2^2"
+        ],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Observation"
+        ],
+        "sample_first_row": {
+          "Observation": "x1",
+          "Cost per order": 2700,
+          "(xi - mean)": 2700,
+          "(xi - mean)^2": 7290000
+        },
+        "seconds": 1.15
+      },
+      {
+        "sheet_name": "z-scores",
+        "table_name": "z_scores",
+        "header_row": 1,
+        "row_count": 96,
+        "columns_count": 4,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 3,
+          "number": 1
+        },
+        "calc_columns": 3,
+        "calc_formulas": [
+          "=AVERAGE(B2:B95)",
+          "=(B2-$B$97)/$B$98",
+          "=AVERAGE(B2:B95)"
+        ],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Observation"
+        ],
+        "sample_first_row": {
+          "Observation": "x74",
+          "Cost per order": 68.75,
+          "z-score": null,
+          "Column E": null
+        },
+        "seconds": 1.15
+      },
+      {
+        "sheet_name": "Descriptive Statistics",
+        "table_name": "descriptive_statistics",
+        "header_row": 1,
+        "row_count": 12,
+        "columns_count": 4,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 2,
+          "number": 2
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Cost per order"
+        ],
+        "sample_first_row": {
+          "Cost per order": "Mean",
+          "Column B": 26295.31914893617,
+          "A/P Terms (Months)": "Mean",
+          "Column D": 30.638297872340427
+        },
+        "seconds": 1.15
+      }
+    ],
+    "relationships": [],
+    "seconds": 1.6
+  },
+  {
+    "file": "08_sales-transactions.xlsx",
+    "status": "OK",
+    "macro_detected": false,
+    "macros": [],
+    "sheets": [
+      {
+        "sheet_name": "Sheet1",
+        "table_name": "sheet1",
+        "header_row": 4,
+        "row_count": 4,
+        "columns_count": 4,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 1,
+          "integer": 3
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Row Labels"
+        ],
+        "sample_first_row": {
+          "Row Labels": "East",
+          "Book": 56,
+          "DVD": 42,
+          "Grand Total": 98
+        },
+        "seconds": 0.18
+      },
+      {
+        "sheet_name": "Data",
+        "table_name": "data",
+        "header_row": 3,
+        "row_count": 472,
+        "columns_count": 16,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "integer": 5,
+          "text": 10,
+          "number": 1
+        },
+        "calc_columns": 3,
+        "calc_formulas": [
+          "=VLOOKUP(M10,A3:H475,3,0)",
+          "=VLOOKUP(M10,A3:H475,5,0)",
+          "=VLOOKUP(M10,A3:H475,4,0)"
+        ],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Cust ID"
+        ],
+        "sample_first_row": {
+          "Cust ID": 10001,
+          "Region": "East",
+          "Payment": "Paypal",
+          "Transaction Code": 93816545,
+          "Source": "Web",
+          "Amount": 20.19,
+          "Product": "DVD",
+          "Time Of Day": "22:19:00",
+          "Column L": null,
+          "Column M": null,
+          "Column N": null,
+          "Column O": null,
+          "Column P": null,
+          "10050": 10062,
+          "10390": 10022,
+          "10014": 10028
+        },
+        "seconds": 0.18
+      }
+    ],
+    "relationships": [],
+    "seconds": 0.7
+  },
+  {
+    "file": "09_bicycle-inventory.xlsx",
+    "status": "OK",
+    "macro_detected": false,
+    "macros": [],
+    "sheets": [
+      {
+        "sheet_name": "Data",
+        "table_name": "data",
+        "header_row": 3,
+        "row_count": 24,
+        "columns_count": 11,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "integer": 3,
+          "text": 5,
+          "number": 3
+        },
+        "calc_columns": 3,
+        "calc_formulas": [
+          "=G4*D4",
+          "=(H4/$H$28)",
+          "=I4+I5"
+        ],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "ID"
+        ],
+        "sample_first_row": {
+          "ID": 20,
+          "Product Category": "Road",
+          "Product Name": "Runroad 5000",
+          "Purchase Cost": 450.95,
+          "Selling Price": 599.99,
+          "Supplier": "Run-Up Bikes",
+          "Quantity on Hand": 5,
+          "Inventory Value": 2254.75,
+          "Percentage of Inventory": null,
+          "Cumulative": null,
+          "Column L": null
+        },
+        "seconds": 0.08
+      }
+    ],
+    "relationships": [],
+    "seconds": 0.5
+  },
+  {
+    "file": "10_project-tracker-template.xlsx",
+    "status": "OK",
+    "macro_detected": false,
+    "macros": [],
+    "sheets": [
+      {
+        "sheet_name": "Instructions",
+        "table_name": "instructions",
+        "header_row": 10,
+        "row_count": 19,
+        "columns_count": 3,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 3
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Column B"
+        ],
+        "sample_first_row": {
+          "Projects": "Tasks",
+          "Column B": null,
+          "One row per project: ID, name, owner, start and due dates, and a status you pick (Active, On Hold, Complete). It also holds the As Of Date input in B2. Calculated columns show task counts, planned and done hours, percent complete, time elapsed, overdue tasks, days to due, and a Red / Amber / Green rating.": "One row per task: task ID, project ID, task name, owner, the task it depends on, planned hours, a Done Yes/No flag, and a due date. Calculated columns show days overdue, status, due-soon flag, whether the dependency is clear, and how many open tasks are waiting on this one."
+        },
+        "seconds": 0.24
+      },
+      {
+        "sheet_name": "Projects",
+        "table_name": "projects",
+        "header_row": 4,
+        "row_count": 6,
+        "columns_count": 14,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 5,
+          "enum": 2,
+          "date": 2,
+          "number": 5
+        },
+        "calc_columns": 8,
+        "calc_formulas": [
+          "=SUMIF('Tasks'!$B$5:$B$30,$A5,'Tasks'!$S$5:$S$30)",
+          "=SUMIF('Tasks'!$B$5:$B$30,$A5,'Tasks'!$G$5:$G$30)",
+          "=SUMIF('Tasks'!$B$5:$B$30,$A5,'Tasks'!$J$5:$J$30)",
+          "=IFERROR(I5/H5,0)",
+          "=IF(E5>D5,MIN(1,MAX(0,('Projects'!$B$2-D5)/(E5-D5))),0)",
+          "=SUMIF('Tasks'!$B$5:$B$30,$A5,'Tasks'!$M$5:$M$30)"
+        ],
+        "enum_columns": 2,
+        "dropdown_columns": {
+          "Owner": [
+            "Maria Lopez",
+            "Devon Clark",
+            "Priya Shah",
+            "Sam Okafor",
+            "Jordan Reyes"
+          ],
+          "Status": [
+            "Active",
+            "On Hold",
+            "Complete"
+          ]
+        },
+        "pk_columns": [
+          "Project ID"
+        ],
+        "sample_first_row": {
+          "Project ID": "P-101",
+          "Project Name": "Website Refresh",
+          "Owner": "Maria Lopez",
+          "Start Date": "2026-08-10",
+          "Due Date": "2026-11-20",
+          "Status": "Active",
+          "Tasks": 6.0,
+          "Planned Hours": 86.0,
+          "Done Hours": 48.0,
+          "% Complete": 0.5581395348837209,
+          "Time Elapsed %": null,
+          "Overdue Tasks": 0.0,
+          "Days to Due": null,
+          "Rating": "Green"
+        },
+        "seconds": 0.24
+      },
+      {
+        "sheet_name": "Tasks",
+        "table_name": "tasks",
+        "header_row": 4,
+        "row_count": 26,
+        "columns_count": 19,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 8,
+          "enum": 3,
+          "integer": 7,
+          "date": 1
+        },
+        "calc_columns": 11,
+        "calc_formulas": [
+          "=IFERROR(INDEX('Projects'!$B$5:$B$10,MATCH($B5,'Projects'!$A$5:$A$10,0)),\"(unknown project)\")",
+          "=IF(H5=\"Yes\",G5,0)",
+          "=IF(H5=\"Yes\",0,MAX(0,'Projects'!$B$2-I5))",
+          "=IF(H5=\"Yes\",\"Done\",IF(K5>0,\"Overdue\",IF(I5-'Projects'!$B$2<=7,\"Due Soon\",\"Open\")))",
+          "=IF(K5>0,1,0)",
+          "=IF(L5=\"Due Soon\",1,0)"
+        ],
+        "enum_columns": 3,
+        "dropdown_columns": {
+          "Project ID": [
+            "P-101",
+            "P-102",
+            "P-103",
+            "P-104",
+            "P-105",
+            "P-106"
+          ],
+          "Owner": [
+            "Maria Lopez",
+            "Devon Clark",
+            "Priya Shah",
+            "Sam Okafor",
+            "Jordan Reyes"
+          ],
+          "Done? (Yes/No)": [
+            "Yes",
+            "No"
+          ]
+        },
+        "pk_columns": [
+          "Task ID"
+        ],
+        "sample_first_row": {
+          "Task ID": "T-101",
+          "Project ID": "P-101",
+          "Project Name": "Website Refresh",
+          "Task": "Content inventory",
+          "Owner": "Maria Lopez",
+          "Depends On": null,
+          "Planned Hours": 8,
+          "Done? (Yes/No)": "Yes",
+          "Due Date": "2026-08-21",
+          "Done Hours": 8,
+          "Days Overdue": null,
+          "Status": null,
+          "Overdue Flag": 0,
+          "Due Soon Flag": 0,
+          "Dependency": "Waiting",
+          "Open Tasks Waiting On This": 0,
+          "Blocking Overdue Flag": 0,
+          "Overdue Sort Key": null,
+          "Count Helper": 1
+        },
+        "seconds": 0.24
+      },
+      {
+        "sheet_name": "Team",
+        "table_name": "team",
+        "header_row": 4,
+        "row_count": 5,
+        "columns_count": 9,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 3,
+          "integer": 3,
+          "number": 3
+        },
+        "calc_columns": 6,
+        "calc_formulas": [
+          "=COUNTIFS('Tasks'!$E$5:$E$30,$A5,'Tasks'!$H$5:$H$30,\"No\")",
+          "=SUMIFS('Tasks'!$G$5:$G$30,'Tasks'!$E$5:$E$30,$A5,'Tasks'!$H$5:$H$30,\"No\")",
+          "=SUMIF('Tasks'!$E$5:$E$30,$A5,'Tasks'!$M$5:$M$30)",
+          "=SUMIFS('Tasks'!$G$5:$G$30,'Tasks'!$E$5:$E$30,$A5,'Tasks'!$H$5:$H$30,\"No\",'Tasks'!$I$5:$I$30,\"<=\"&('Projects'!$B$2+14))",
+          "=IF(C5>0,G5/(C5*2),IF(G5>0,\"No capacity\",0))",
+          "=IF(AND(N(C5)<=0,G5>0),\"Over\",IF(H5>1,\"Over\",IF(H5>=0.8,\"Near\",\"OK\")))"
+        ],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Name"
+        ],
+        "sample_first_row": {
+          "Name": "Maria Lopez",
+          "Role": "Content lead",
+          "Weekly Capacity (hrs)": 20,
+          "Open Tasks": 2,
+          "Open Hours": 30.0,
+          "Overdue Tasks": 0.0,
+          "Hours Due in 14 Days": 0,
+          "Load % of 2 Weeks": 0.0,
+          "Load": "OK"
+        },
+        "seconds": 0.24
+      },
+      {
+        "sheet_name": "Dashboard",
+        "table_name": "dashboard",
+        "header_row": 6,
+        "row_count": 14,
+        "columns_count": 6,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 6
+        },
+        "calc_columns": 1,
+        "calc_formulas": [
+          "=COUNTIF('Projects'!$F$5:$F$10,\"Active\")"
+        ],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Metric"
+        ],
+        "sample_first_row": {
+          "Metric": "Active projects",
+          "Result": 4,
+          "How it is calculated": "Projects on the Projects sheet with Status set to Active.",
+          "Column D": null,
+          "Column E": null,
+          "Column F": null
+        },
+        "seconds": 0.24
+      }
+    ],
+    "relationships": [
+      {
+        "from_table": "tasks",
+        "from_column": "Project ID",
+        "to_table": "projects",
+        "to_column": "Project ID",
+        "reason": "Column name matches target key"
+      }
+    ],
+    "seconds": 0.6
+  },
+  {
+    "file": "11_sales-data-dashboard.xlsx",
+    "status": "OK",
+    "macro_detected": false,
+    "macros": [],
+    "sheets": [
+      {
+        "sheet_name": "Data",
+        "table_name": "data",
+        "header_row": 1,
+        "row_count": 9993,
+        "columns_count": 11,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "date": 1,
+          "integer": 2,
+          "text": 6,
+          "number": 2
+        },
+        "calc_columns": 2,
+        "calc_formulas": [
+          "=YEAR(A2)",
+          "=TEXT(A2,\"mmm\")"
+        ],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [],
+        "sample_first_row": {
+          "Order Date": "2014-01-13",
+          "Year": 2014,
+          "Month": "Jan",
+          "Customer Name": "Chris Selesnick",
+          "State": "Louisiana",
+          "Category": "Office Supplies",
+          "Sub-Category": "Envelopes",
+          "Product Name": "Brown Kraft Recycled Envelopes",
+          "Sales": 50.94,
+          "Quantity": 3,
+          "Profit": 25.47
+        },
+        "seconds": 16.02
+      },
+      {
+        "sheet_name": "Sales by Sub-Category",
+        "table_name": "sales_by_sub_category",
+        "header_row": 1,
+        "row_count": 17,
+        "columns_count": 4,
+        "chart_count": 1,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 2,
+          "number": 2
+        },
+        "calc_columns": 2,
+        "calc_formulas": [
+          "=A2",
+          "=B2"
+        ],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Sub-Category"
+        ],
+        "sample_first_row": {
+          "Sub-Category": "Phones",
+          "Sum of Sales": 330007.099999999,
+          "Column D": "Phones",
+          "Column E": 330007.099999999
+        },
+        "seconds": 16.02
+      },
+      {
+        "sheet_name": "Profit Gained over Time",
+        "table_name": "profit_gained_over_time",
+        "header_row": 2,
+        "row_count": 4,
+        "columns_count": 4,
+        "chart_count": 1,
+        "suggested_include": true,
+        "type_counts": {
+          "integer": 1,
+          "number": 3
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Year"
+        ],
+        "sample_first_row": {
+          "Year": 2014,
+          "Furniture": 5469.77,
+          "Office Supplies": 22593.4,
+          "Technology": 21492.95
+        },
+        "seconds": 16.02
+      },
+      {
+        "sheet_name": "Monthly Sales",
+        "table_name": "monthly_sales",
+        "header_row": 1,
+        "row_count": 12,
+        "columns_count": 2,
+        "chart_count": 1,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 1,
+          "number": 1
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Month"
+        ],
+        "sample_first_row": {
+          "Month": "Jan",
+          "Sum of Sales": 94924.87
+        },
+        "seconds": 16.02
+      },
+      {
+        "sheet_name": "Top Profit Makers (Customers)",
+        "table_name": "top_profit_makers_customers",
+        "header_row": 1,
+        "row_count": 5,
+        "columns_count": 2,
+        "chart_count": 1,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 1,
+          "number": 1
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Customer Name"
+        ],
+        "sample_first_row": {
+          "Customer Name": "Tamara Chand",
+          "Sum of Profit": 8981.32
+        },
+        "seconds": 16.02
+      },
+      {
+        "sheet_name": "Top Sales Makers (States)",
+        "table_name": "top_sales_makers_states",
+        "header_row": 1,
+        "row_count": 10,
+        "columns_count": 2,
+        "chart_count": 1,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 1,
+          "number": 1
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "State"
+        ],
+        "sample_first_row": {
+          "State": "California",
+          "Sum of Sales": 457687.680000001
+        },
+        "seconds": 16.02
+      },
+      {
+        "sheet_name": "Customer Count",
+        "table_name": "customer_count",
+        "header_row": 2,
+        "row_count": 2498,
+        "columns_count": 4,
+        "chart_count": 1,
+        "suggested_include": true,
+        "type_counts": {
+          "integer": 3,
+          "text": 1
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Year"
+        ],
+        "sample_first_row": {
+          "2014": 2014,
+          "Chris Selesnick": "Natalie DeCherney",
+          "Year": 2014,
+          "Count of Customer Name": 595
+        },
+        "seconds": 16.02
+      },
+      {
+        "sheet_name": "Dashboard",
+        "table_name": "dashboard",
+        "header_row": 1,
+        "row_count": 0,
+        "columns_count": 1,
+        "chart_count": 5,
+        "suggested_include": false,
+        "type_counts": {
+          "text": 1
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [],
+        "sample_first_row": null,
+        "seconds": 16.02
+      }
+    ],
+    "relationships": [],
+    "seconds": 17.2
+  },
+  {
+    "file": "12_aadizone-assignment-16-17.xlsx",
+    "status": "OK",
+    "macro_detected": false,
+    "macros": [],
+    "sheets": [
+      {
+        "sheet_name": "PLACE VS PROFIT",
+        "table_name": "place_vs_profit",
+        "header_row": 4,
+        "row_count": 4,
+        "columns_count": 6,
+        "chart_count": 1,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 1,
+          "integer": 5
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Row Labels"
+        ],
+        "sample_first_row": {
+          "Row Labels": "Jan",
+          "ANDRAPRADESH": 2250000,
+          "KERALA": 1500000,
+          "PUNJAB": 2187000,
+          "WEST BENGAL": 1800000,
+          "Grand Total": 7737000
+        },
+        "seconds": 0.2
+      },
+      {
+        "sheet_name": "MONTH VS PROFIT 16",
+        "table_name": "month_vs_profit_16",
+        "header_row": 3,
+        "row_count": 8,
+        "columns_count": 2,
+        "chart_count": 1,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 1,
+          "integer": 1
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Row Labels"
+        ],
+        "sample_first_row": {
+          "Row Labels": "CPU CABINET",
+          "Sum of PROFTIS": 23228000
+        },
+        "seconds": 0.2
+      },
+      {
+        "sheet_name": "MONTH VS UNIT 16",
+        "table_name": "month_vs_unit_16",
+        "header_row": 3,
+        "row_count": 4,
+        "columns_count": 2,
+        "chart_count": 1,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 1,
+          "integer": 1
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Row Labels"
+        ],
+        "sample_first_row": {
+          "Row Labels": "JANUARY",
+          "Sum of UNIT SOLD": 5807
+        },
+        "seconds": 0.2
+      },
+      {
+        "sheet_name": "Sheet8",
+        "table_name": "sheet8",
+        "header_row": 4,
+        "row_count": 4,
+        "columns_count": 6,
+        "chart_count": 1,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 1,
+          "integer": 5
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Row Labels"
+        ],
+        "sample_first_row": {
+          "Row Labels": "BIHAR",
+          "JANUARY": 13090000,
+          "FEBRUARY": 12384000,
+          "MARCH": 5605000,
+          "APRIL": 10000000,
+          "Grand Total": 41079000
+        },
+        "seconds": 0.2
+      },
+      {
+        "sheet_name": "DASHBOARD",
+        "table_name": "dashboard",
+        "header_row": 1,
+        "row_count": 0,
+        "columns_count": 1,
+        "chart_count": 3,
+        "suggested_include": false,
+        "type_counts": {
+          "text": 1
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [],
+        "sample_first_row": null,
+        "seconds": 0.2
+      },
+      {
+        "sheet_name": "Q.16",
+        "table_name": "q_16",
+        "header_row": 1,
+        "row_count": 16,
+        "columns_count": 11,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 4,
+          "integer": 6,
+          "date": 1
+        },
+        "calc_columns": 3,
+        "calc_formulas": [
+          "=E2*F2",
+          "=E2*H2",
+          "=I2-G2"
+        ],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "UNIT SOLD"
+        ],
+        "sample_first_row": {
+          "COUNTRY": "INDIA",
+          "PLACE": "WEST BENGAL",
+          "MONTHS": "JANUARY",
+          "PRODUCT NAME": "CPU CABINET",
+          "UNIT SOLD": 1207,
+          "PURCHASING  PRICE": 4500,
+          "TOTAL PURCHASE AMOUNT": 5431500,
+          "SALES AMOUNT": 8500,
+          "TOTAL SALES": 10259500,
+          "PROFTIS": 4828000,
+          "Date": "2024-01-31"
+        },
+        "seconds": 0.2
+      },
+      {
+        "sheet_name": "Q.17",
+        "table_name": "q_17",
+        "header_row": 2,
+        "row_count": 9,
+        "columns_count": 8,
+        "chart_count": 1,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 8
+        },
+        "calc_columns": 6,
+        "calc_formulas": [
+          "=STANDARDIZE(B3,AVERAGE($B$3:$G$3), _xlfn.STDEV.S($B$3:$G$3))",
+          "=STANDARDIZE(C3,AVERAGE($B$3:$G$3), _xlfn.STDEV.S($B$3:$G$3))",
+          "=STANDARDIZE(D3,AVERAGE($B$3:$G$3), _xlfn.STDEV.S($B$3:$G$3))",
+          "=STANDARDIZE(E3,AVERAGE($B$3:$G$3), _xlfn.STDEV.S($B$3:$G$3))",
+          "=STANDARDIZE(F3,AVERAGE($B$3:$G$3), _xlfn.STDEV.S($B$3:$G$3))",
+          "=STANDARDIZE(G3,AVERAGE($B$3:$G$3), _xlfn.STDEV.S($B$3:$G$3))"
+        ],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "S"
+        ],
+        "sample_first_row": {
+          "CAR CLASS": "TOP SPEED",
+          "S": 400,
+          "A": 300,
+          "S (2)": 400,
+          "B": 250,
+          "D": 200,
+          "C": 160,
+          "SPARKLINES": null
+        },
+        "seconds": 0.2
+      }
+    ],
+    "relationships": [],
+    "seconds": 0.6
+  },
+  {
+    "file": "13_adventureworks-sales.xlsx",
+    "status": "OK",
+    "macro_detected": false,
+    "macros": [],
+    "sheets": [
+      {
+        "sheet_name": "Sales Order_data",
+        "table_name": "sales_order_data",
+        "header_row": 1,
+        "row_count": 121253,
+        "columns_count": 4,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "text": 3,
+          "integer": 1
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "SalesOrderLineKey"
+        ],
+        "sample_first_row": {
+          "Channel": "Reseller",
+          "SalesOrderLineKey": 43659001,
+          "Sales Order": "SO43659",
+          "Sales Order Line": "SO43659 - 1"
+        },
+        "seconds": 38.22
+      },
+      {
+        "sheet_name": "Sales Territory_data",
+        "table_name": "sales_territory_data",
+        "header_row": 1,
+        "row_count": 11,
+        "columns_count": 4,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "integer": 1,
+          "text": 3
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "SalesTerritoryKey"
+        ],
+        "sample_first_row": {
+          "SalesTerritoryKey": 1,
+          "Region": "Northwest",
+          "Country": "United States",
+          "Group": "North America"
+        },
+        "seconds": 38.22
+      },
+      {
+        "sheet_name": "Sales_data",
+        "table_name": "sales_data",
+        "header_row": 1,
+        "row_count": 121253,
+        "columns_count": 15,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "integer": 10,
+          "number": 5
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "SalesOrderLineKey"
+        ],
+        "sample_first_row": {
+          "SalesOrderLineKey": 43659001,
+          "ResellerKey": 676,
+          "CustomerKey": -1,
+          "ProductKey": 349,
+          "OrderDateKey": 20170702,
+          "DueDateKey": 20170712,
+          "ShipDateKey": 20170709,
+          "SalesTerritoryKey": 5,
+          "Order Quantity": 1,
+          "Unit Price": 2024.994,
+          "Extended Amount": 2024.994,
+          "Unit Price Discount Pct": 0,
+          "Product Standard Cost": 1898.0944,
+          "Total Product Cost": 1898.0944,
+          "Sales Amount": 2024.994
+        },
+        "seconds": 38.22
+      },
+      {
+        "sheet_name": "Reseller_data",
+        "table_name": "reseller_data",
+        "header_row": 1,
+        "row_count": 702,
+        "columns_count": 8,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "integer": 1,
+          "text": 7
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Reseller ID"
+        ],
+        "sample_first_row": {
+          "ResellerKey": -1,
+          "Reseller ID": "[Not Applicable]",
+          "Business Type": "[Not Applicable]",
+          "Reseller": "[Not Applicable]",
+          "City": "[Not Applicable]",
+          "State-Province": "[Not Applicable]",
+          "Country-Region": "[Not Applicable]",
+          "Postal Code": "[Not Applicable]"
+        },
+        "seconds": 38.22
+      },
+      {
+        "sheet_name": "Date_data",
+        "table_name": "date_data",
+        "header_row": 1,
+        "row_count": 1461,
+        "columns_count": 7,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "integer": 2,
+          "date": 1,
+          "text": 4
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "DateKey"
+        ],
+        "sample_first_row": {
+          "DateKey": 20170701,
+          "Date": "2017-07-01",
+          "Fiscal Year": "FY2018",
+          "Fiscal Quarter": "FY2018 Q1",
+          "Month": "2017 Jul",
+          "Full Date": "2017 Jul, 01",
+          "MonthKey": 201707
+        },
+        "seconds": 38.22
+      },
+      {
+        "sheet_name": "Product_data",
+        "table_name": "product_data",
+        "header_row": 1,
+        "row_count": 397,
+        "columns_count": 9,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "integer": 1,
+          "text": 6,
+          "number": 2
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "ProductKey"
+        ],
+        "sample_first_row": {
+          "ProductKey": 210,
+          "SKU": "FR-R92B-58",
+          "Product": "HL Road Frame - Black, 58",
+          "Standard Cost": 868.6342,
+          "Color": "Black",
+          "List Price": 1431.5,
+          "Model": "HL Road Frame",
+          "Subcategory": "Road Frames",
+          "Category": "Components"
+        },
+        "seconds": 38.22
+      },
+      {
+        "sheet_name": "Customer_data",
+        "table_name": "customer_data",
+        "header_row": 1,
+        "row_count": 18485,
+        "columns_count": 7,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "integer": 1,
+          "text": 6
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Customer ID"
+        ],
+        "sample_first_row": {
+          "CustomerKey": -1,
+          "Customer ID": "[Not Applicable]",
+          "Customer": "[Not Applicable]",
+          "City": "[Not Applicable]",
+          "State-Province": "[Not Applicable]",
+          "Country-Region": "[Not Applicable]",
+          "Postal Code": "[Not Applicable]"
+        },
+        "seconds": 38.22
+      }
+    ],
+    "relationships": [],
+    "seconds": 41.5
+  },
+  {
+    "file": "14_store-regional-sales-db.xlsx",
+    "status": "OK",
+    "macro_detected": false,
+    "macros": [],
+    "sheets": [
+      {
+        "sheet_name": "Pivot",
+        "table_name": "pivot",
+        "header_row": 5,
+        "row_count": 8,
+        "columns_count": 5,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "integer": 1,
+          "number": 4
+        },
+        "calc_columns": 0,
+        "calc_formulas": [],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "Row Labels"
+        ],
+        "sample_first_row": {
+          "Row Labels": 1,
+          "East": null,
+          "North": null,
+          "South": 90281.09999999999,
+          "Grand Total": 90281.09999999999
+        },
+        "seconds": 0.06
+      },
+      {
+        "sheet_name": "Data",
+        "table_name": "data",
+        "header_row": 3,
+        "row_count": 96,
+        "columns_count": 9,
+        "chart_count": 0,
+        "suggested_include": true,
+        "type_counts": {
+          "integer": 4,
+          "text": 3,
+          "number": 2
+        },
+        "calc_columns": 1,
+        "calc_formulas": [
+          "=F4*G4"
+        ],
+        "enum_columns": 0,
+        "dropdown_columns": {},
+        "pk_columns": [
+          "ID"
+        ],
+        "sample_first_row": {
+          "ID": 1,
+          "Store No.": 1,
+          "Sales Region": "South",
+          "Item No.": 2005,
+          "Item Description": "24\" Monitor",
+          "Unit Price": 229,
+          "Units Sold": 28,
+          "Week Ending": "October",
+          "Total Sales $": 6412
+        },
+        "seconds": 0.06
+      }
+    ],
+    "relationships": [],
+    "seconds": 0.4
+  }
+]
