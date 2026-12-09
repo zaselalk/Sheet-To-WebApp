@@ -4,11 +4,12 @@ import BrowserConverter from './BrowserConverter';
 type Column = {
   name: string; label: string; type: string; letter?: string;
   dropdown_values?: string[]; is_calculated?: boolean; formula?: string | null;
-  formula_base_row?: number | null; is_pk?: boolean;
+  formula_base_row?: number | null; is_pk?: boolean; hidden?: boolean;
 };
 type TableDef = {
   sheet_name: string; table_name: string; columns: Column[];
   relationships?: Rel[]; row_count?: number; suggested_include?: boolean;
+  classification?: string;
   is_lookup_source?: boolean; preview_rows?: Record<string, unknown>[];
   header_row?: number; chart_count?: number;
 };
@@ -380,6 +381,7 @@ function Review({ draft, onCancel, onCreated, setError }: {
           {sheets.map((s, i) => (
             <button key={s.table_name} className={`tab ${i === tab ? 'active' : ''}`} onClick={() => setTab(i)}>
               {s.sheet_name} <span className="meta">({s.row_count ?? s.preview_rows?.length ?? 0} rows{s.chart_count ? `, ${s.chart_count} chart(s)` : ''})</span>{s.is_lookup_source ? ' · lookup list' : ''}
+              {s.classification && s.classification !== 'data' && <span className="pill">{s.classification}</span>}
               {!s.suggested_include && <span className="pill excluded">excluded</span>}
             </button>
           ))}
@@ -401,7 +403,7 @@ function Review({ draft, onCancel, onCreated, setError }: {
                   {sheet.columns.map((c, ci) => (
                     <tr key={c.name + ci}>
                       <td><input type="radio" name={`pk-${tab}`} checked={!!c.is_pk} onChange={() => setPk(ci)} title="Primary key" /></td>
-                      <td className="mono">{c.name}</td>
+                      <td className="mono">{c.name}{c.hidden ? <span className="meta"> · hidden</span> : null}</td>
                       <td><input className="input" style={{ minWidth: 130 }} value={c.label} onChange={(e) => updateCol(ci, { label: e.target.value })} /></td>
                       <td>
                         <select className="input" value={c.type} onChange={(e) => setType(ci, e.target.value)}>

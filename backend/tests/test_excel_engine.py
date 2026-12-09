@@ -166,3 +166,74 @@ def test_serial_date_column_conversion():
     assert col["type"] == "date"
     assert sheet["rows"][0]["Order Date"] == "2014-01-13"
     assert sheet["rows"][2]["Order Date"] == "2014-02-05"
+
+
+def _parse_wb(wb):
+    import io as _io
+    buf = _io.BytesIO()
+    wb.save(buf)
+    return parse_workbook(buf.getvalue(), "test.xlsx")
+
+
+def test_group_header_flattening_merged_and_unmerged():
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Merged"
+    ws.merge_cells("A1:B1")
+    ws.merge_cells("C1:D1")
+    ws["A1"] = "Identity"
+    ws["C1"] = "Financial"
+    ws.append(["First Name", "Last Name", "Amount", "Tax"])
+    ws.append(["Ada", "Lim", 10, 1])
+    ws2 = wb.create_sheet("Plain")
+    ws2.append(["Identity", None, "Money", None])
+    ws2.append(["First Name", "Last Name", "Amount", "Tax"])
+    ws2.append(["Ada", "Lim", 10, 1])
+    parsed = _parse_wb(wb)
+    merged = next(s for s in parsed["sheets"] if s["sheet_name"] == "Merged")
+    plain = next(s for s in parsed["sheets"] if s["sheet_name"] == "Plain")
+    expected = ["Identity: First Name", "Identity: Last Name", "Financial: Amount", "Financial: Tax"]
+    assert [c["name"] for c in merged["columns"]] == expected
+    assert [c["name"] for c in plain["columns"]] == [
+        "Identity: First Name", "Identity: Last Name", "Money: Amount", "Money: Tax"]
+
+
+def test_notes_sheet_classified_and_excluded_by_default():
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Data"
+    ws.append(["id", "value"])
+    ws.append([1, 10])
+    ws2 = wb.create_sheet("Description")
+    ws2.append(["This dataset contains monthly sales records collected from retail stores across the region."])
+    ws2.append(["Records were exported from the legacy point-of-sale system and may contain late-arriving entries."])
+    ws2.append(["Please contact the analytics team before republishing derived figures externally."])
+    parsed = _parse_wb(wb)
+    desc = next(s for s in parsed["sheets"] if s["sheet_name"] == "Description")
+    assert desc["classification"] == "notes"
+    assert desc["suggested_include"] is False
+    data = next(s for s in parsed["sheets"] if s["sheet_name"] == "Data")
+    assert data["classification"] == "data"
+    assert data["suggested_include"] is True
+
+
+def test_hidden_subtotal_footnote_rows_excluded_and_hidden_column_flagged():
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Data"
+    ws.append(["id", "val", "note", "helper"])
+    ws.append([1, 10, "a", "h1"])
+    ws.append([2, 20, "b", "h2"])
+    ws.append([3, 30, "c", "h3"])
+    ws.append(["Subtotal", "=SUM(B2:B4)", None, None])
+    ws.append(["All figures are unaudited and may be revised in the next quarterly publication cycle.", None, None, None])
+    ws.row_dimensions[3].hidden = True
+    ws.column_dimensions["D"].hidden = True
+    parsed = _parse_wb(wb)
+    sheet = parsed["sheets"][0]
+    assert [r["id"] for r in sheet["rows"]] == [1, 3]
+    helper = next(c for c in sheet["columns"] if c["name"] == "helper")
+    assert helper["hidden"] is True

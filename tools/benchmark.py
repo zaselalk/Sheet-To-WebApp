@@ -66,7 +66,7 @@ def worker(path: Path, sample_limit: int) -> dict:
     from openpyxl import load_workbook
     from openpyxl.utils import get_column_letter
 
-    from app.excel_engine import _is_formula, _is_totals_row, parse_workbook
+    from app.excel_engine import _is_footnote_row, _is_formula, _is_totals_row, parse_workbook
 
     t0 = time.time()
     result: dict = {"file": path.name, "format": path.suffix.lower().lstrip(".")}
@@ -85,7 +85,9 @@ def worker(path: Path, sample_limit: int) -> dict:
     for s in parsed["sheets"]:
         parsed_by_name[s["sheet_name"]] = s
         sheets.append({
-            "sheet_name": s["sheet_name"], "header_row": s["header_row"],
+            "sheet_name": s["sheet_name"], "classification": s.get("classification", "data"),
+            "hidden_columns": sum(1 for c in s["columns"] if c.get("hidden")),
+            "header_row": s["header_row"],
             "row_count": s["row_count"], "columns_count": len(s["columns"]),
             "suggested_include": s["suggested_include"],
             "calc_columns": sum(1 for c in s["columns"] if c["is_calculated"]),
@@ -126,6 +128,11 @@ def worker(path: Path, sample_limit: int) -> dict:
                     if all(v is None or (isinstance(v, str) and v.strip() == "") for v in values):
                         continue
                     if _is_totals_row(values, [_is_formula(v) for v in values]):
+                        continue
+                    dim = ws.row_dimensions.get(r) if hasattr(ws.row_dimensions, "get") else None
+                    if dim and getattr(dim, "hidden", False):
+                        continue
+                    if idx >= 1 and _is_footnote_row(values, n_cols):
                         continue
                     if idx < len(prows):
                         row_map[r] = prows[idx]

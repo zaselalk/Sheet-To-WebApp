@@ -3,12 +3,14 @@
     {
       "file": "01_adventureworks_sales.xlsx",
       "format": "xlsx",
-      "seconds": 67.89,
+      "seconds": 39.77,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Sales Order_data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 121253,
           "columns_count": 4,
@@ -22,6 +24,8 @@
         },
         {
           "sheet_name": "Sales Territory_data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 11,
           "columns_count": 4,
@@ -35,6 +39,8 @@
         },
         {
           "sheet_name": "Sales_data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 121253,
           "columns_count": 15,
@@ -48,6 +54,8 @@
         },
         {
           "sheet_name": "Reseller_data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 702,
           "columns_count": 8,
@@ -61,6 +69,8 @@
         },
         {
           "sheet_name": "Date_data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 1461,
           "columns_count": 7,
@@ -75,6 +85,8 @@
         },
         {
           "sheet_name": "Product_data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 397,
           "columns_count": 9,
@@ -89,6 +101,8 @@
         },
         {
           "sheet_name": "Customer_data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 18485,
           "columns_count": 7,
@@ -117,12 +131,14 @@
     {
       "file": "02_auto_supply_chain_data.xlsx",
       "format": "xlsx",
-      "seconds": 0.1,
+      "seconds": 0.08,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Model Version",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 8,
           "columns_count": 2,
@@ -135,6 +151,8 @@
         },
         {
           "sheet_name": "Inputs",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 2,
           "row_count": 17,
           "columns_count": 3,
@@ -147,6 +165,8 @@
         },
         {
           "sheet_name": "Outputs",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 2,
           "row_count": 8,
           "columns_count": 2,
@@ -159,6 +179,8 @@
         },
         {
           "sheet_name": "Inventory levels (items physica",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 365,
           "columns_count": 6,
@@ -171,6 +193,8 @@
         },
         {
           "sheet_name": "Customer waiting time, days",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 57,
           "columns_count": 4,
@@ -184,6 +208,8 @@
         },
         {
           "sheet_name": "Retailer",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 2,
           "row_count": 3,
           "columns_count": 2,
@@ -197,6 +223,8 @@
         },
         {
           "sheet_name": "Wholesaler",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 2,
           "row_count": 3,
           "columns_count": 2,
@@ -210,6 +238,8 @@
         },
         {
           "sheet_name": "Factory",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 2,
           "row_count": 3,
           "columns_count": 2,
@@ -238,12 +268,14 @@
     {
       "file": "03_catalog_marketing.xlsx",
       "format": "xlsx",
-      "seconds": 0.26,
+      "seconds": 0.14,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 1000,
           "columns_count": 15,
@@ -274,12 +306,14 @@
     {
       "file": "04_coupon_effectiveness.xlsx",
       "format": "xlsx",
-      "seconds": 0.04,
+      "seconds": 0.02,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 300,
           "columns_count": 3,
@@ -308,12 +342,14 @@
     {
       "file": "05_drugstore_sales.xlsx",
       "format": "xlsx",
-      "seconds": 0.02,
+      "seconds": 0.01,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 50,
           "columns_count": 3,
@@ -349,14 +385,16 @@
     {
       "file": "07_flooddatamasterlistrev.xlsx",
       "format": "xlsx",
-      "seconds": 96.03,
+      "seconds": 40.48,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "MasterTable",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
-          "row_count": 4234,
+          "row_count": 4229,
           "columns_count": 30,
           "suggested_include": true,
           "calc_columns": 24,
@@ -368,6 +406,8 @@
         },
         {
           "sheet_name": "Metadata",
+          "classification": "notes",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 2,
           "columns_count": 1,
@@ -380,6 +420,8 @@
         },
         {
           "sheet_name": "Analyses",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 24,
           "columns_count": 7,
@@ -392,7 +434,7 @@
           }
         }
       ],
-      "total_rows": 4260,
+      "total_rows": 4255,
       "relationships": 0,
       "agreement": {
         "sampled": 2000,
@@ -448,12 +490,14 @@
     {
       "file": "08_house_sales.xlsx",
       "format": "xlsx",
-      "seconds": 0.01,
+      "seconds": 0.02,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 252,
           "columns_count": 2,
@@ -482,12 +526,14 @@
     {
       "file": "09_inventory_data.xlsx",
       "format": "xlsx",
-      "seconds": 1.51,
+      "seconds": 1.6,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Past Orders",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 33919,
           "columns_count": 3,
@@ -502,6 +548,8 @@
         },
         {
           "sheet_name": "Stock",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 303,
           "columns_count": 6,
@@ -531,12 +579,14 @@
     {
       "file": "10_loan_classification.xlsx",
       "format": "xlsx",
-      "seconds": 0.08,
+      "seconds": 0.1,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Sheet1",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 614,
           "columns_count": 13,
@@ -572,6 +622,8 @@
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 36,
           "columns_count": 4,
@@ -599,12 +651,14 @@
     {
       "file": "12_procurement_analysis_sample.xlsx",
       "format": "xlsx",
-      "seconds": 0.15,
+      "seconds": 0.18,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Info",
+          "classification": "notes",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 5,
           "columns_count": 1,
@@ -617,6 +671,8 @@
         },
         {
           "sheet_name": "Sheet2",
+          "classification": "report",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 1,
           "columns_count": 2,
@@ -630,6 +686,8 @@
         },
         {
           "sheet_name": "Sheet3",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 2,
           "columns_count": 1,
@@ -642,6 +700,8 @@
         },
         {
           "sheet_name": "Spend Overview",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 2,
           "columns_count": 1,
@@ -654,6 +714,8 @@
         },
         {
           "sheet_name": "Discount Analysis",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 2,
           "columns_count": 1,
@@ -681,12 +743,14 @@
     {
       "file": "13_questionnaire_data.xlsx",
       "format": "xlsx",
-      "seconds": 0.03,
+      "seconds": 0.05,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Original",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 30,
           "columns_count": 7,
@@ -700,6 +764,8 @@
         },
         {
           "sheet_name": "New Coding",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 30,
           "columns_count": 9,
@@ -766,12 +832,14 @@
     {
       "file": "14_reliance_ns.xlsx",
       "format": "xlsx",
-      "seconds": 0.04,
+      "seconds": 0.07,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "RELIANCE.NS",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 250,
           "columns_count": 15,
@@ -802,12 +870,14 @@
     {
       "file": "15_refunds.xlsx",
       "format": "xlsx",
-      "seconds": 0.04,
+      "seconds": 0.05,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 500,
           "columns_count": 2,
@@ -835,12 +905,14 @@
     {
       "file": "16_sales_and_marketing_sample.xlsx",
       "format": "xlsx",
-      "seconds": 0.43,
+      "seconds": 0.45,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Sheet1",
+          "classification": "report",
+          "hidden_columns": 0,
           "header_row": 5,
           "row_count": 26,
           "columns_count": 6,
@@ -854,6 +926,8 @@
         },
         {
           "sheet_name": "Sheet2",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 1,
           "columns_count": 2,
@@ -866,6 +940,8 @@
         },
         {
           "sheet_name": "Sheet3",
+          "classification": "empty",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 0,
           "columns_count": 1,
@@ -878,6 +954,8 @@
         },
         {
           "sheet_name": "Info",
+          "classification": "notes",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 5,
           "columns_count": 1,
@@ -890,6 +968,8 @@
         },
         {
           "sheet_name": "test",
+          "classification": "report",
+          "hidden_columns": 0,
           "header_row": 4,
           "row_count": 6,
           "columns_count": 7,
@@ -904,6 +984,8 @@
         },
         {
           "sheet_name": "Market Share",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 2,
           "columns_count": 1,
@@ -916,6 +998,8 @@
         },
         {
           "sheet_name": "YTD Category",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 2,
           "columns_count": 1,
@@ -928,6 +1012,8 @@
         },
         {
           "sheet_name": "Sentiment",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 2,
           "columns_count": 1,
@@ -940,6 +1026,8 @@
         },
         {
           "sheet_name": "Growth Opportunities",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 2,
           "columns_count": 1,
@@ -975,12 +1063,14 @@
     {
       "file": "18_smoking_drinking.xlsx",
       "format": "xlsx",
-      "seconds": 0.47,
+      "seconds": 0.63,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 8761,
           "columns_count": 3,
@@ -1009,12 +1099,14 @@
     {
       "file": "19_supermarkettransactions.xlsx",
       "format": "xlsx",
-      "seconds": 4.13,
+      "seconds": 2.99,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 14059,
           "columns_count": 16,
@@ -1045,12 +1137,14 @@
     {
       "file": "20_supplier_quality_analysis_sample.xlsx",
       "format": "xlsx",
-      "seconds": 0.16,
+      "seconds": 0.26,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Info",
+          "classification": "notes",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 5,
           "columns_count": 1,
@@ -1063,6 +1157,8 @@
         },
         {
           "sheet_name": "Supplier Quality ",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 2,
           "columns_count": 1,
@@ -1075,6 +1171,8 @@
         },
         {
           "sheet_name": "Top Bottom Analysis",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 2,
           "columns_count": 1,
@@ -1087,6 +1185,8 @@
         },
         {
           "sheet_name": "Downtime Analysis",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 2,
           "columns_count": 1,
@@ -1099,6 +1199,8 @@
         },
         {
           "sheet_name": "Sheet2",
+          "classification": "report",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 43,
           "columns_count": 4,
@@ -1127,16 +1229,18 @@
     {
       "file": "21_supply_chain_logisitcs_problem.xlsx",
       "format": "xlsx",
-      "seconds": 1.66,
+      "seconds": 2.22,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Description",
+          "classification": "notes",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 9,
           "columns_count": 1,
-          "suggested_include": true,
+          "suggested_include": false,
           "calc_columns": 0,
           "enum_columns": 0,
           "types": {
@@ -1145,6 +1249,8 @@
         },
         {
           "sheet_name": "OrderList",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 9215,
           "columns_count": 14,
@@ -1160,6 +1266,8 @@
         },
         {
           "sheet_name": "FreightRates",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 1540,
           "columns_count": 11,
@@ -1174,6 +1282,8 @@
         },
         {
           "sheet_name": "WhCosts",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 19,
           "columns_count": 2,
@@ -1187,6 +1297,8 @@
         },
         {
           "sheet_name": "WhCapacities",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 19,
           "columns_count": 2,
@@ -1200,6 +1312,8 @@
         },
         {
           "sheet_name": "ProductsPerPlant",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 2036,
           "columns_count": 2,
@@ -1213,6 +1327,8 @@
         },
         {
           "sheet_name": "VmiCustomers",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 14,
           "columns_count": 2,
@@ -1225,6 +1341,8 @@
         },
         {
           "sheet_name": "PlantPorts",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 22,
           "columns_count": 2,
@@ -1252,12 +1370,14 @@
     {
       "file": "22_toyrevenues.xlsx",
       "format": "xlsx",
-      "seconds": 0.03,
+      "seconds": 0.06,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 16,
           "columns_count": 2,
@@ -1286,12 +1406,14 @@
     {
       "file": "23_world_bank_co2.xlsx",
       "format": "xlsx",
-      "seconds": 11.87,
+      "seconds": 8.1,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "About",
+          "classification": "empty",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 0,
           "columns_count": 1,
@@ -1304,6 +1426,8 @@
         },
         {
           "sheet_name": "CO2 (kt) Pivoted",
+          "classification": "report",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 11127,
           "columns_count": 5,
@@ -1318,6 +1442,8 @@
         },
         {
           "sheet_name": "CO2 (kt) RAW DATA",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 248,
           "columns_count": 60,
@@ -1330,6 +1456,8 @@
         },
         {
           "sheet_name": "CO2 Data Cleaned",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 11127,
           "columns_count": 6,
@@ -1344,6 +1472,8 @@
         },
         {
           "sheet_name": "CO2 (kt) for Split",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 11127,
           "columns_count": 5,
@@ -1358,6 +1488,8 @@
         },
         {
           "sheet_name": "CO2 for World to Union",
+          "classification": "empty",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 0,
           "columns_count": 1,
@@ -1370,6 +1502,8 @@
         },
         {
           "sheet_name": "CO2 Per Capita RAW DATA",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 248,
           "columns_count": 60,
@@ -1382,6 +1516,8 @@
         },
         {
           "sheet_name": "CO2 Per Capita (Pivoted)",
+          "classification": "report",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 12896,
           "columns_count": 4,
@@ -1396,6 +1532,8 @@
         },
         {
           "sheet_name": "Metadata - Countries",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 247,
           "columns_count": 5,
@@ -1423,12 +1561,14 @@
     {
       "file": "24_baseball_salaries_2011.xlsx",
       "format": "xlsx",
-      "seconds": 0.07,
+      "seconds": 0.1,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Salaries 2011",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 843,
           "columns_count": 4,
@@ -1463,6 +1603,8 @@
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 21,
           "columns_count": 8,
@@ -1524,12 +1666,14 @@
     {
       "file": "26_bicycle_inventory.xlsx",
       "format": "xlsx",
-      "seconds": 0.09,
+      "seconds": 0.1,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 24,
           "columns_count": 11,
@@ -1595,12 +1739,14 @@
     {
       "file": "27_cell_phone_survey.xlsx",
       "format": "xlsx",
-      "seconds": 0.04,
+      "seconds": 0.08,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 52,
           "columns_count": 18,
@@ -1669,12 +1815,14 @@
     {
       "file": "28_census_education_data.xlsx",
       "format": "xlsx",
-      "seconds": 0.03,
+      "seconds": 0.02,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 2,
           "row_count": 25,
           "columns_count": 7,
@@ -1703,12 +1851,14 @@
     {
       "file": "29_china_trade_data.xlsx",
       "format": "xlsx",
-      "seconds": 0.01,
+      "seconds": 0.03,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 24,
           "columns_count": 4,
@@ -1736,12 +1886,14 @@
     {
       "file": "30_colleges_and_universities.xlsx",
       "format": "xlsx",
-      "seconds": 0.16,
+      "seconds": 0.21,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 49,
           "columns_count": 17,
@@ -1756,6 +1908,8 @@
         },
         {
           "sheet_name": "Covariance Calculations",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 52,
           "columns_count": 6,
@@ -1770,6 +1924,8 @@
         },
         {
           "sheet_name": "Correlation Calculations",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 57,
           "columns_count": 6,
@@ -1839,12 +1995,14 @@
     {
       "file": "31_computer_repair_times.xlsx",
       "format": "xlsx",
-      "seconds": 0.13,
+      "seconds": 0.17,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 250,
           "columns_count": 2,
@@ -1857,6 +2015,8 @@
         },
         {
           "sheet_name": "Histogram",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 4,
           "row_count": 43,
           "columns_count": 6,
@@ -1871,6 +2031,8 @@
         },
         {
           "sheet_name": "Statistical Calculations",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 44,
           "columns_count": 6,
@@ -1936,12 +2098,14 @@
     {
       "file": "32_credit_risk_data_660_week_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.22,
+      "seconds": 0.32,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Base Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 425,
           "columns_count": 20,
@@ -1955,6 +2119,8 @@
         },
         {
           "sheet_name": "Additional Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 10,
           "columns_count": 14,
@@ -2028,6 +2194,8 @@
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 21,
           "columns_count": 11,
@@ -2056,12 +2224,14 @@
     {
       "file": "34_energy_production_consumption.xlsx",
       "format": "xlsx",
-      "seconds": 0.04,
+      "seconds": 0.02,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 5,
           "row_count": 64,
           "columns_count": 8,
@@ -2090,12 +2260,14 @@
     {
       "file": "35_firm_data_660_week_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.01,
+      "seconds": 0.02,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "2-1",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 4,
           "row_count": 6,
           "columns_count": 10,
@@ -2125,12 +2297,14 @@
     {
       "file": "36_gasoline_prices.xlsx",
       "format": "xlsx",
-      "seconds": 0.57,
+      "seconds": 0.7,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 557,
           "columns_count": 5,
@@ -2196,12 +2370,14 @@
     {
       "file": "37_home_market_value.xlsx",
       "format": "xlsx",
-      "seconds": 0.05,
+      "seconds": 0.06,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 40,
           "columns_count": 12,
@@ -2215,6 +2391,8 @@
         },
         {
           "sheet_name": "Outliers",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 44,
           "columns_count": 5,
@@ -2251,12 +2429,14 @@
     {
       "file": "38_monthly_product_sales.xlsx",
       "format": "xlsx",
-      "seconds": 0.03,
+      "seconds": 0.05,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Sales Data",
+          "classification": "empty",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 0,
           "columns_count": 10,
@@ -2269,6 +2449,8 @@
         },
         {
           "sheet_name": "Class Work",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 51,
           "columns_count": 17,
@@ -2298,12 +2480,14 @@
     {
       "file": "39_outsourcing_decision_model_monte_carlo_simulation.xlsx",
       "format": "xlsx",
-      "seconds": 0.15,
+      "seconds": 0.16,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Model",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 98,
           "columns_count": 11,
@@ -2375,12 +2559,14 @@
     {
       "file": "40_president_s_inn_guest_database_660_week_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.04,
+      "seconds": 0.13,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 30,
           "columns_count": 16,
@@ -2449,12 +2635,14 @@
     {
       "file": "41_purchase_orders.xlsx",
       "format": "xlsx",
-      "seconds": 0.2,
+      "seconds": 0.43,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 94,
           "columns_count": 20,
@@ -2470,6 +2658,8 @@
         },
         {
           "sheet_name": "Mean",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 97,
           "columns_count": 2,
@@ -2483,6 +2673,8 @@
         },
         {
           "sheet_name": "Median",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 94,
           "columns_count": 4,
@@ -2497,6 +2689,8 @@
         },
         {
           "sheet_name": "Variance",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 97,
           "columns_count": 4,
@@ -2510,6 +2704,8 @@
         },
         {
           "sheet_name": "z-scores",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 96,
           "columns_count": 4,
@@ -2523,6 +2719,8 @@
         },
         {
           "sheet_name": "Descriptive Statistics",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 12,
           "columns_count": 4,
@@ -2591,12 +2789,14 @@
     {
       "file": "42_sales_transactions.xlsx",
       "format": "xlsx",
-      "seconds": 0.14,
+      "seconds": 0.24,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Sheet1",
+          "classification": "report",
+          "hidden_columns": 0,
           "header_row": 4,
           "row_count": 4,
           "columns_count": 4,
@@ -2610,6 +2810,8 @@
         },
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 472,
           "columns_count": 16,
@@ -2639,14 +2841,16 @@
     {
       "file": "43_sklenka_skis_linear_optimization.xlsx",
       "format": "xlsx",
-      "seconds": 0.02,
+      "seconds": 0.04,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Answer Report 1",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
-          "row_count": 22,
+          "row_count": 16,
           "columns_count": 8,
           "suggested_include": true,
           "calc_columns": 0,
@@ -2657,6 +2861,8 @@
         },
         {
           "sheet_name": "Model",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 5,
           "row_count": 11,
           "columns_count": 5,
@@ -2668,7 +2874,7 @@
           }
         }
       ],
-      "total_rows": 33,
+      "total_rows": 27,
       "relationships": 0,
       "agreement": {
         "sampled": 10,
@@ -2684,12 +2890,14 @@
     {
       "file": "44_store_and_regional_sales_database_660_week_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.04,
+      "seconds": 0.08,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Pivot",
+          "classification": "report",
+          "hidden_columns": 0,
           "header_row": 5,
           "row_count": 8,
           "columns_count": 5,
@@ -2703,6 +2911,8 @@
         },
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 96,
           "columns_count": 9,
@@ -2738,6 +2948,8 @@
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 26,
           "columns_count": 5,
@@ -2767,12 +2979,14 @@
     {
       "file": "46_freshman_college_data.xlsx",
       "format": "xlsx",
-      "seconds": 0.06,
+      "seconds": 0.11,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Sheet1",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 16,
           "columns_count": 12,
@@ -2786,6 +3000,8 @@
         },
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 44,
           "columns_count": 8,
@@ -2815,12 +3031,14 @@
     {
       "file": "47_codense_employee_sheet.xlsx",
       "format": "xlsx",
-      "seconds": 0.15,
+      "seconds": 0.29,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 1000,
           "columns_count": 14,
@@ -2851,12 +3069,14 @@
     {
       "file": "48_codense_product_sheet_1.xlsx",
       "format": "xlsx",
-      "seconds": 0.01,
+      "seconds": 0.02,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Sheet1",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 20,
           "columns_count": 6,
@@ -2870,6 +3090,8 @@
         },
         {
           "sheet_name": "Sheet2",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 9,
           "columns_count": 2,
@@ -2898,12 +3120,14 @@
     {
       "file": "49_codense_product_sheet_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.01,
+      "seconds": 0.02,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Sheet1",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 4,
           "columns_count": 6,
@@ -2932,12 +3156,14 @@
     {
       "file": "50_codense_product_sheet_3.xlsx",
       "format": "xlsx",
-      "seconds": 0.01,
+      "seconds": 0.02,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Sheet1",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 20,
           "columns_count": 3,
@@ -2972,6 +3198,8 @@
       "sheets": [
         {
           "sheet_name": "Sheet1",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 21,
           "columns_count": 5,
@@ -3006,6 +3234,8 @@
       "sheets": [
         {
           "sheet_name": "Sheet1",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 39,
           "columns_count": 5,
@@ -3034,12 +3264,14 @@
     {
       "file": "53_codense_sales_sheet_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.15,
+      "seconds": 0.26,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "sales data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 1000,
           "columns_count": 17,
@@ -3070,12 +3302,14 @@
     {
       "file": "54_assignment_10.xlsx",
       "format": "xlsx",
-      "seconds": 0.02,
+      "seconds": 0.03,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Sheet1",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 8,
           "columns_count": 5,
@@ -3105,12 +3339,14 @@
     {
       "file": "55_assignment_13.xlsx",
       "format": "xlsx",
-      "seconds": 0.02,
+      "seconds": 0.05,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Sheet1",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 14,
           "columns_count": 6,
@@ -3184,6 +3420,8 @@
       "sheets": [
         {
           "sheet_name": "Sheet1",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 5,
           "columns_count": 3,
@@ -3213,12 +3451,14 @@
     {
       "file": "57_assignment_16_17.xlsx",
       "format": "xlsx",
-      "seconds": 0.12,
+      "seconds": 0.16,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "PLACE VS PROFIT",
+          "classification": "report",
+          "hidden_columns": 0,
           "header_row": 4,
           "row_count": 4,
           "columns_count": 6,
@@ -3232,6 +3472,8 @@
         },
         {
           "sheet_name": "MONTH VS PROFIT 16",
+          "classification": "report",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 8,
           "columns_count": 2,
@@ -3245,6 +3487,8 @@
         },
         {
           "sheet_name": "MONTH VS UNIT 16",
+          "classification": "report",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 4,
           "columns_count": 2,
@@ -3258,6 +3502,8 @@
         },
         {
           "sheet_name": "Sheet8",
+          "classification": "report",
+          "hidden_columns": 0,
           "header_row": 4,
           "row_count": 4,
           "columns_count": 6,
@@ -3271,6 +3517,8 @@
         },
         {
           "sheet_name": "DASHBOARD",
+          "classification": "dashboard",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 0,
           "columns_count": 1,
@@ -3283,6 +3531,8 @@
         },
         {
           "sheet_name": "Q.16",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 16,
           "columns_count": 11,
@@ -3297,6 +3547,8 @@
         },
         {
           "sheet_name": "Q.17",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 2,
           "row_count": 9,
           "columns_count": 8,
@@ -3324,12 +3576,14 @@
     {
       "file": "58_assignment_12.xlsx",
       "format": "xlsx",
-      "seconds": 0.04,
+      "seconds": 0.03,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Sheet2",
+          "classification": "report",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 17,
           "columns_count": 4,
@@ -3344,6 +3598,8 @@
         },
         {
           "sheet_name": "Sheet1",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 15,
           "columns_count": 5,
@@ -3373,12 +3629,14 @@
     {
       "file": "59_macro_enabled_workbook1.xlsm",
       "format": "xlsm",
-      "seconds": 0.01,
+      "seconds": 0.06,
       "status": "ok",
       "macro_detected": true,
       "sheets": [
         {
           "sheet_name": "Sheetname1",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 7,
           "columns_count": 1,
@@ -3406,12 +3664,14 @@
     {
       "file": "60_macros_project1.xlsm",
       "format": "xlsm",
-      "seconds": 0.04,
+      "seconds": 0.06,
       "status": "ok",
       "macro_detected": true,
       "sheets": [
         {
           "sheet_name": "Week 1",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 8,
           "columns_count": 6,
@@ -3427,6 +3687,8 @@
         },
         {
           "sheet_name": "Week 2",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 8,
           "columns_count": 7,
@@ -3442,6 +3704,8 @@
         },
         {
           "sheet_name": "Week 3",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 3,
           "row_count": 11,
           "columns_count": 6,
@@ -3457,6 +3721,8 @@
         },
         {
           "sheet_name": "Sheet 4",
+          "classification": "empty",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 0,
           "columns_count": 4,
@@ -3484,12 +3750,14 @@
     {
       "file": "61_nvidia_dcf.xlsx",
       "format": "xlsx",
-      "seconds": 0.75,
+      "seconds": 0.89,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Plan",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 11,
           "columns_count": 1,
@@ -3502,6 +3770,8 @@
         },
         {
           "sheet_name": "Revenue Streams",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 2,
           "row_count": 29,
           "columns_count": 18,
@@ -3514,6 +3784,8 @@
         },
         {
           "sheet_name": "Income Statement",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 23,
           "columns_count": 14,
@@ -3527,6 +3799,8 @@
         },
         {
           "sheet_name": "Balance Sheet",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 34,
           "columns_count": 14,
@@ -3540,8 +3814,10 @@
         },
         {
           "sheet_name": "Cash Flows",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
-          "row_count": 42,
+          "row_count": 41,
           "columns_count": 13,
           "suggested_include": true,
           "calc_columns": 12,
@@ -3553,6 +3829,8 @@
         },
         {
           "sheet_name": "Working Capital",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 17,
           "columns_count": 22,
@@ -3567,6 +3845,8 @@
         },
         {
           "sheet_name": "Debt",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 7,
           "columns_count": 22,
@@ -3581,6 +3861,8 @@
         },
         {
           "sheet_name": "Fixed Assets",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 14,
           "columns_count": 22,
@@ -3595,8 +3877,10 @@
         },
         {
           "sheet_name": "WACC",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
-          "row_count": 23,
+          "row_count": 21,
           "columns_count": 12,
           "suggested_include": true,
           "calc_columns": 2,
@@ -3607,6 +3891,8 @@
         },
         {
           "sheet_name": "DCF",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 4,
           "row_count": 64,
           "columns_count": 27,
@@ -3619,7 +3905,7 @@
           }
         }
       ],
-      "total_rows": 264,
+      "total_rows": 261,
       "relationships": 0,
       "agreement": {
         "sampled": 1784,
@@ -3690,18 +3976,20 @@
       "format": "ods",
       "status": "error",
       "error": "KeyError: \"There is no item named '[Content_Types].xml' in the archive\"",
-      "seconds": 0.0,
+      "seconds": 0.08,
       "expected_unsupported": true
     },
     {
       "file": "64_01_sample_sales_data.xlsx",
       "format": "xlsx",
-      "seconds": 0.03,
+      "seconds": 0.05,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Sheet1",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 390,
           "columns_count": 5,
@@ -3731,12 +4019,14 @@
     {
       "file": "65_02_sales_data_laura.xlsx",
       "format": "xlsx",
-      "seconds": 128.85,
+      "seconds": 71.44,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Sheet1",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 9999,
           "columns_count": 5,
@@ -3767,14 +4057,16 @@
     {
       "file": "66_10_project_tracker_template.xlsx",
       "format": "xlsx",
-      "seconds": 0.22,
+      "seconds": 0.43,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Instructions",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 10,
-          "row_count": 19,
+          "row_count": 11,
           "columns_count": 3,
           "suggested_include": true,
           "calc_columns": 0,
@@ -3785,6 +4077,8 @@
         },
         {
           "sheet_name": "Projects",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 4,
           "row_count": 6,
           "columns_count": 14,
@@ -3800,6 +4094,8 @@
         },
         {
           "sheet_name": "Tasks",
+          "classification": "data",
+          "hidden_columns": 2,
           "header_row": 4,
           "row_count": 26,
           "columns_count": 19,
@@ -3815,6 +4111,8 @@
         },
         {
           "sheet_name": "Team",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 4,
           "row_count": 5,
           "columns_count": 9,
@@ -3829,8 +4127,10 @@
         },
         {
           "sheet_name": "Dashboard",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 6,
-          "row_count": 14,
+          "row_count": 13,
           "columns_count": 6,
           "suggested_include": true,
           "calc_columns": 1,
@@ -3840,7 +4140,7 @@
           }
         }
       ],
-      "total_rows": 70,
+      "total_rows": 61,
       "relationships": 1,
       "agreement": {
         "sampled": 373,
@@ -3856,12 +4156,14 @@
     {
       "file": "67_11_sales_data_dashboard.xlsx",
       "format": "xlsx",
-      "seconds": 30.93,
+      "seconds": 20.23,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "Data",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 9993,
           "columns_count": 11,
@@ -3877,6 +4179,8 @@
         },
         {
           "sheet_name": "Sales by Sub-Category",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 17,
           "columns_count": 4,
@@ -3890,6 +4194,8 @@
         },
         {
           "sheet_name": "Profit Gained over Time",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 2,
           "row_count": 4,
           "columns_count": 4,
@@ -3903,6 +4209,8 @@
         },
         {
           "sheet_name": "Monthly Sales",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 12,
           "columns_count": 2,
@@ -3916,6 +4224,8 @@
         },
         {
           "sheet_name": "Top Profit Makers (Customers)",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 5,
           "columns_count": 2,
@@ -3929,6 +4239,8 @@
         },
         {
           "sheet_name": "Top Sales Makers (States)",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 10,
           "columns_count": 2,
@@ -3942,6 +4254,8 @@
         },
         {
           "sheet_name": "Customer Count",
+          "classification": "data",
+          "hidden_columns": 0,
           "header_row": 2,
           "row_count": 2498,
           "columns_count": 4,
@@ -3955,6 +4269,8 @@
         },
         {
           "sheet_name": "Dashboard",
+          "classification": "dashboard",
+          "hidden_columns": 0,
           "header_row": 1,
           "row_count": 0,
           "columns_count": 1,
@@ -3983,10 +4299,8 @@
   "golden": {
     "header_ok": 29,
     "header_total": 29,
-    "include_ok": 4,
+    "include_ok": 5,
     "include_total": 5,
-    "misses": [
-      "21_supply_chain_logisitcs_problem.xlsx :: Description include expected False got True"
-    ]
+    "misses": []
   }
 }

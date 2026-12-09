@@ -53,7 +53,7 @@ Three ways to run a converted system:
 | Parse success | **63/67** (4 errors = unsupported legacy formats) |
 | Data rows parsed | 417,944 |
 | Golden header accuracy | **29/29 (100%)** |
-| Golden sheet-inclusion accuracy | 4/5 |
+| Golden sheet-inclusion accuracy | 5/5 |
 | Formula agreement vs Excel cached values | **61.2%** of scorable sampled cells (6,561/10,719) |
 | Slowest files | 20 MB sales file ≈ 129 s · flood archive ≈ 96 s · 263k-row ERP export ≈ 68 s |
 | Tests | 23 passing (unit + API + exporter + WASM-sync guard) |
@@ -68,7 +68,7 @@ Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 | Phase | Goal | Size | Status |
 |---|---|---|---|
 | C0 | Benchmark corpus & harness | M | ✅ Done |
-| C1 | Sheet segmentation & understanding | L | ⬜ Next |
+| C1 | Sheet segmentation & understanding | L | 🔨 In progress (slice 1 done) |
 | C2 | Type inference & data quality v2 | M | ⬜ Next |
 | C3 | Formula engine v2 (incl. cached-value fallback) | L | ⬜ Next |
 | C4 | Formats, performance & async processing | L | ⬜ Planned |
@@ -114,6 +114,12 @@ Sizes: S ≈ days · M ≈ 1–3 weeks · L ≈ 1–2 months · XL ≈ a quarter
 
 ### C1 — Sheet segmentation & understanding
 **Goal:** stop assuming "one sheet = one clean table".
+
+**Status:** Slice 1 delivered — sheet classification
+(data/report/dashboard/lookup/notes), merged & unmerged group-header
+flattening, hidden row/column handling, subtotal & footnote row exclusion
+(golden inclusion now 5/5, no formula-agreement regression).
+Slice 2 next: multiple tables per sheet + transposed-form detection.
 
 Tasks:
 - Multi-row / merged headers: flatten parent+child header bands

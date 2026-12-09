@@ -92,7 +92,7 @@ def _clean_headers(raw: list[Any], n_cols: int) -> list[str]:
 
 def _is_totals_row(values: list[Any], formulas: list[bool]) -> bool:
     texts = [str(v).strip().lower() for v in values if isinstance(v, str) and not _is_formula(v)]
-    if texts and any(t.startswith(("total", "grand total", "sum")) for t in texts[:2]):
+    if texts and any(t.startswith(("total", "grand total", "subtotal", "sum")) for t in texts[:2]):
         # totals label with nothing that looks like an identifier next to it
         if len(texts) <= 2:
             return True
@@ -100,6 +100,108 @@ def _is_totals_row(values: list[Any], formulas: list[bool]) -> bool:
     if non_empty_formulas and sum(non_empty_formulas) >= 2 and all(non_empty_formulas):
         return True
     return False
+
+
+def _is_footnote_row(values: list[Any], n_cols: int) -> bool:
+    """A lone long-text cell in an otherwise blank row of a wide sheet:
+    a footnote/notes line, not a data record."""
+    if n_cols < 3:
+        return False
+    non_empty = [v for v in values if v is not None and not (isinstance(v, str) and v.strip() == "")]
+    return (
+        len(non_empty) == 1 and isinstance(non_empty[0], str)
+        and len(non_empty[0].strip()) > 60
+    )
+
+
+def _apply_group_header(ws, header_row: int, headers: list[str]) -> list[str]:
+    """Flatten a group header band above the main header row, when present.
+
+    Handles (a) merged parent labels spanning column groups and (b) unmerged
+    parent labels sitting over the first column of each group. Conservative:
+    a merged span covering most of the sheet is a title, not a group header,
+    and is left alone. Returns possibly-recombined headers (re-deduped).
+    """
+    if header_row < 2 or len(headers) < 4:
+        return headers
+    parent_row = header_row - 1
+    n = len(headers)
+
+    def _combine(parent_by_col: dict[int, str]) -> list[str]:
+        out = list(headers)
+        for ci, parent in parent_by_col.items():
+            if 1 <= ci <= n:
+                child = out[ci - 1]
+                if child and not child.startswith("Column ") and parent.lower() not in child.lower():
+                    out[ci - 1] = f"{parent}: {child}"
+        return _clean_headers(out, n)
+
+    # (a) merged parent labels
+    try:
+        ranges = list(ws.merged_cells.ranges)
+    except Exception:
+        ranges = []
+    spans: dict[int, str] = {}
+    for rng in ranges:
+        if rng.min_row != parent_row or rng.max_col <= rng.min_col:
+            continue
+        span = rng.max_col - rng.min_col + 1
+        if span > 0.8 * n:
+            continue  # sheet title band, not a column group
+        label = ws.cell(row=parent_row, column=rng.min_col).value
+        if isinstance(label, str) and label.strip():
+            for c in range(rng.min_col, rng.max_col + 1):
+                spans[c] = label.strip()
+    if spans:
+        return _combine(spans)
+
+    # (b) unmerged parent labels over column groups
+    parent_vals = [ws.cell(row=parent_row, column=c).value for c in range(1, n + 1)]
+    filled_child = sum(1 for h in headers if not h.startswith("Column "))
+    if filled_child < 0.8 * n:
+        return headers
+    groups: list[tuple[str, int]] = []
+    cur_label, cur_count = None, 0
+    for v in parent_vals:
+        if isinstance(v, str) and v.strip():
+            if cur_label is not None:
+                groups.append((cur_label, cur_count))
+            cur_label, cur_count = v.strip(), 1
+        elif cur_label is not None:
+            cur_count += 1
+    if cur_label is not None:
+        groups.append((cur_label, cur_count))
+    if sum(1 for _label, cnt in groups if cnt >= 2) < 2:
+        return headers
+    parent_by_col: dict[int, str] = {}
+    current = None
+    for i, v in enumerate(parent_vals, start=1):
+        if isinstance(v, str) and v.strip():
+            current = v.strip()
+        if current:
+            parent_by_col[i] = current
+    return _combine(parent_by_col)
+
+
+def _classify_sheet(sheet_name: str, columns: list[dict], rows: list[dict],
+                    is_lookup: bool) -> str:
+    """Conservative sheet classification for Review labelling/suggestions."""
+    if is_lookup:
+        return "lookup"
+    if not rows:
+        return "dashboard" if "dashboard" in sheet_name.strip().lower() else "empty"
+    texts = [v for r in rows for v in list(r.values())[:3] if isinstance(v, str)]
+    long_ratio = (sum(1 for t in texts if len(t.strip()) > 60) / len(texts)) if texts else 0.0
+    name = sheet_name.strip().lower()
+    notes_names = ("description", "instructions", "metadata", "notes", "readme", "info", "about")
+    if (name in notes_names or name.startswith(notes_names)) and len(columns) <= 3 and long_ratio >= 0.3:
+        return "notes"
+    first_label = ((columns[0].get("label") or columns[0]["name"]).strip().lower() if columns else "")
+    if first_label == "row labels" or "pivot" in name:
+        return "report"
+    if "dashboard" in name and len(columns) <= 2:
+        return "dashboard"
+    return "data"
 
 
 def _infer_type(values: list[Any]) -> str:
@@ -223,6 +325,7 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
             continue
         header_vals = [ws.cell(row=header_row, column=c).value for c in range(1, n_cols + 1)]
         headers = _clean_headers(header_vals, n_cols)
+        headers = _apply_group_header(ws, header_row, headers)
         validations = _validation_map(wb, ws)
         if validations:
             # extend n_cols coverage: headers beyond max_column ignored by openpyxl
@@ -242,7 +345,10 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                 "formulas": formulas_flag,
             }
             eval_rows.append(entry)
-            if _is_totals_row(values, formulas_flag):
+            dim = ws.row_dimensions.get(r) if hasattr(ws.row_dimensions, "get") else None
+            hidden_row = bool(dim and getattr(dim, "hidden", False))
+            footnote_row = len(raw_rows) >= 1 and _is_footnote_row(values, n_cols)
+            if hidden_row or footnote_row or _is_totals_row(values, formulas_flag):
                 continue
             raw_rows.append(entry)
         # trim trailing all-blank generated columns from headers if > data
@@ -264,6 +370,10 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
             "raw_rows": raw_rows,
             "eval_rows": eval_rows,
             "chart_count": len(getattr(ws, "_charts", []) or []),
+            "hidden_cols": {
+                get_column_letter(ci) for ci in range(1, n_cols + 1)
+                if getattr(ws.column_dimensions.get(get_column_letter(ci)), "hidden", False)
+            },
             "is_lookup_source": ws.title in ref_sheets and len(keep) <= 2,
         })
 
@@ -354,6 +464,7 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                 "letter": letters[pos],
                 "dropdown_values": dropdown or [],
                 "is_calculated": bool(is_formula_col),
+                "hidden": get_column_letter(ci + 1) in (rs.get("hidden_cols") or set()),
                 "formula": formula_text,
                 "formula_base_row": base_row,
                 "is_pk": False,
@@ -385,15 +496,19 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
         # rows (Power View / dashboard / notes sheets), are almost never data
         # tables — suggest excluding them (user can still tick them back on).
         is_junk_sheet = len(rows) == 0 or (len(columns) <= 1 and len(rows) <= 5)
+        classification = _classify_sheet(rs["sheet_name"], columns, rows, rs["is_lookup_source"])
         sheets_out.append({
             "sheet_name": rs["sheet_name"],
             "table_name": tname,
             "header_row": rs["header_row"],
+            "classification": classification,
             "columns": columns,
             "rows": rows,
             "row_count": len(rows),
             "chart_count": rs["chart_count"],
-            "suggested_include": not rs["is_lookup_source"] and not is_junk_sheet,
+            "suggested_include": (
+                not rs["is_lookup_source"] and not is_junk_sheet and classification != "notes"
+            ),
             "is_lookup_source": rs["is_lookup_source"],
         })
 
@@ -431,6 +546,7 @@ def _parse_csv(data: bytes, filename: str, macros: list[str]) -> dict[str, Any]:
                         "dropdown_values": [], "is_calculated": False,
                         "formula": None, "formula_base_row": None, "is_pk": is_pk})
     sheet = {"sheet_name": "Sheet1", "table_name": "sheet1", "header_row": 1,
+             "classification": "data",
              "columns": columns, "rows": rows, "row_count": len(rows),
              "chart_count": 0, "suggested_include": True, "is_lookup_source": False}
     return {"filename": filename, "macro_detected": bool(macros), "macros": macros,
