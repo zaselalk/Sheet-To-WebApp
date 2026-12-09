@@ -18,7 +18,8 @@ keeps your Excel formulas calculating.
 
 Three ways to run a converted system:
 
-1. **Hosted SaaS** — upload, review, use (current default).
+1. **Hosted instance** — upload, review, use. Anyone can run their own
+   instance instead (see Track C, M2).
 2. **Standalone export** — the same system as an independent ZIP/Docker
    deployment with its own database, accounts and branding.
 3. **Browser-only** — conversion runs 100% on-device (WASM), files never
@@ -38,7 +39,11 @@ Three ways to run a converted system:
 4. **Backward compatibility.** Schema/API additions are additive and
    versioned; existing systems and standalone exports keep working.
 5. **Privacy by architecture.** Browser mode (on-device), standalone mode
-   (customer-hosted), and SaaS mode are all first-class deployment options.
+   (customer-hosted), and hosted-instance mode are all first-class options.
+6. **Open source by default.** The full codebase is openly downloadable and
+   self-hostable by anyone — no billing, license keys, quotas, or feature
+   paywalls in the product. Self-hosting is a supported deployment, not an
+   afterthought.
 
 ## 3. Current baseline (measured, Phase 0)
 
@@ -80,13 +85,13 @@ Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 | P3 | Automation & publishing (automations, attachments, embed, API) | L | ⬜ Planned |
 | P4 | Browser-local edition (offline assets, IndexedDB persistence, PWA) | M–L | ⬜ Planned (prototype done) |
 
-### Track C — Platform & commercial
+### Track C — Platform & open source
 
 | Phase | Goal | Size | Status |
 |---|---|---|---|
 | M1 | Production platform (Postgres, HTTPS, backups, observability) | M | ⬜ Planned |
-| M2 | Billing & quotas (per-app, unlimited users) | M | ⬜ Planned |
-| M3 | Identity & enterprise access (SSO, custom domains, API keys) | M–L | ⬜ Planned |
+| M2 | Open-source release & self-hosting (license, hardening, community) | M | ⬜ Planned |
+| M3 | Identity & access for larger deployments (SSO, custom domains, API keys) | M–L | ⬜ Planned |
 | M4 | Native code export (bespoke codebase per system) | XL | ⬜ Planned |
 
 Sizes: S ≈ days · M ≈ 1–3 weeks · L ≈ 1–2 months · XL ≈ a quarter+
@@ -273,18 +278,18 @@ benchmark warning category surfaces in UI; zero silent data loss.
 
 **Acceptance:** permission matrix enforced server-side (API tests per role);
 staging diff matches a dry-run re-import exactly.
-**Depends on:** P1, C6. **Blocks:** M3 enterprise access.
+**Depends on:** P1, C6. **Blocks:** M3 identity & access.
 
 ### P3 — Automation & publishing
 - Automations-lite: on create/update/field-change → webhook, email (SMTP),
-  set-field, create related record; run history with quotas
-- Attachments per record (local/S3 storage, size/quota enforcement)
+  set-field, create related record; run history
+- Attachments per record (local/S3 storage, size limits and abuse safeguards)
 - **Publish-as-calculator:** choose input/output fields → public page +
   embed widget (iframe/script) with no login; outputs computed by the same
   formula engine; **headless API mode** (API keys, documented endpoints,
   rate limits) for the same inputs/outputs
 - PDF/Excel report generation from templates
-**Depends on:** C4 jobs, P2 permissions. **Blocks:** M2 paid tiers for these features.
+**Depends on:** C4 jobs, P2 permissions.
 
 ### P4 — Browser-local edition
 - Self-host Pyodide runtime + openpyxl wheel (true offline, no CDN)
@@ -296,7 +301,7 @@ staging diff matches a dry-run re-import exactly.
 **Acceptance:** airplane-mode end-to-end (open → convert → edit → export)
 on a mid-tier laptop; byte guardrails unchanged (decision §11).
 
-## 7. Track C — Platform & commercial
+## 7. Track C — Platform & open source
 
 ### M1 — Production platform
 Postgres profile for Compose (+ migrations), HTTPS/reverse-proxy guide,
@@ -304,15 +309,25 @@ object storage for attachments, structured logging/metrics, backup/restore
 drills, environment config audit. **Acceptance:** fresh-host deploy from
 README in < 15 minutes; backup→restore round-trip tested.
 
-### M2 — Billing & quotas
-Stripe subscriptions priced **per converted app with unlimited users**
-(preferred model — see decision log), quotas on apps/rows/automation
-runs/attachment storage, customer portal, dunning/trial handling.
-**Depends on:** M1. Free tier sized so the browser converter stays free forever.
+### M2 — Open-source release & self-hosting
+Make the project openly downloadable and runnable by anyone, anywhere:
+- Choose and add an open-source license (**decision needed before first
+  public release** — permissive MIT vs Apache-2.0; until a license file
+  lands, treat the repo as source-available pending license)
+- Self-host hardening: secrets/env guide, demo-credentials clearly marked
+  dev-only, no phone-home/telemetry, backup & upgrade docs
+- Release packaging: versioned Docker images/tags, install guides
+  (Docker + native), upgrade notes, changelog discipline
+- Community: CONTRIBUTING guide, issue templates, corpus contribution path
+  (manifest format; binaries stay out of git), private security reporting
+**Acceptance:** fresh clone → running instance from the README in <15 min on
+a clean machine; no feature gated by a license key or payment anywhere in
+code or docs. **Depends on:** M1.
 
-### M3 — Identity & enterprise access
-OAuth/OIDC (Google/Microsoft), SAML (enterprise tier), custom domains for
-standalone deployments, organisation/domain verification, instance audit log.
+### M3 — Identity & access for larger deployments
+OAuth/OIDC (Google/Microsoft), SAML (for larger self-hosted deployments that
+need it), custom domains for standalone deployments,
+organisation/domain verification, instance audit log.
 
 ### M4 — Native code export
 Generate a bespoke, editable codebase per system: real DB models + FK
@@ -321,7 +336,7 @@ translation (subset) with a `CODEGEN_REPORT.md` listing every unsupported
 formula as an explicit stub, seed script (parents before children), README
 and generated tests. Parity-checked against the runtime using the corpus
 harness. **Depends on:** C3 AST (formula translation needs an AST),
-C5 (relational model). This is the "your system, your code" tier.
+C5 (relational model). This is the "your system, your code" export.
 
 ---
 
@@ -334,8 +349,8 @@ C5 (relational model). This is the "your system, your code" tier.
 | **3** | C3 AST + top-ranked functions | Formula agreement 61% → target ≥98% |
 | **4** | C4 formats/perf/async + C5 relationships/splitting | Breadth + speed |
 | **5** | P1 views + formula trace (C6) | Daily-use polish on a stronger core |
-| **6** | P2 collaboration/control, P3 automation/publishing, M1–M2 platform/billing | Teams & revenue |
-| **7** | P4 browser-local edition, M3 identity, M4 native codegen | Reach & enterprise |
+| **6** | P2 collaboration/control, P3 automation/publishing, M1–M2 production platform & open-source release | Teams & self-hosters |
+| **7** | P4 browser-local edition, M3 identity, M4 native codegen | Reach & larger deployments |
 
 Waves 1–2 are the commitment; re-plan at each wave gate with fresh
 benchmark numbers.
@@ -366,12 +381,14 @@ benchmark numbers.
 | Macros/VBA | Detect & warn, never execute | Safety; replaced by form rules/automations |
 | Browser guardrails | Byte tiers: ≤2 MB auto · 2–25 MB confirm w/ estimate · >25 MB block→server | Corpus shows >25 MB is rare (0/67 files); rows-per-MB varies 1→58k so bytes are a deliberately conservative proxy |
 | Runtime data model | Metadata-driven generic runtime first; native codegen (M4) later | One codebase serves every conversion; codegen is an export tier, not the engine |
-| Pricing shape (direction) | Per-app, unlimited users; quotas on rows/runs/storage | Matches "a system for a team/company", avoids punishing collaboration |
+| Business model | **Open source — no billing, subscriptions, quotas, or paywalls** | Anyone can download and self-host the full feature set; sustainability via community contributions (see M2) |
 | Default database | SQLite for dev/self-host single-node; Postgres for production (M1) | Zero-config start, proven scale path |
 | Corpus handling | Local-only binaries, committed manifest/annotations/reports | Licensing hygiene; reproducibility via re-download |
 
 ## 12. Out of scope (for now)
 
+- Billing, subscriptions, license keys, quotas, or feature paywalls
+  (open-source project — see M2)
 - Executing macros or external workbook links (cached values + warnings instead)
 - Pixel-perfect Excel rendering (print layout, conditional-format artistry)
 - Real-time collaborative editing (presence/cursors) — comments/history first

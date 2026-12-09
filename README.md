@@ -126,8 +126,8 @@ persistence.
 - **[docs/ROADMAP.md](docs/ROADMAP.md)** — phase-by-phase plan: converter
   strengthening (segmentation, types, formula engine, formats/performance,
   relationships, diagnostics, hardening), product experience (views,
-  collaboration, automation, browser-local edition), and platform/commercial
-  phases (production, billing, identity, native code export) — with
+  collaboration, automation, browser-local edition), and platform phases
+  (production/self-hosting, identity, native code export) — with
   acceptance metrics tied to the Phase 0 benchmark baseline.
 - `corpus/README.md` — benchmark corpus, manifest, and how to regenerate it.
 
@@ -143,8 +143,10 @@ persistence.
   Invite teammates from *Team & roles* (they must register first).
 - Re-import: upload a newer `.xlsx` in a system screen — rows match by primary key,
   new rows are inserted, existing ones updated.
-- Phase 2 (planned): Stripe billing + plan limits, pivot-builder UI, no-code form rules
-  to replace macros, row-level permissions, PostgreSQL in production.
+- Roadmap: converter strengthening (segmentation, types, formula engine v2,
+  formats/performance), product views/collaboration/automation, and
+  open-source self-hosting — see `docs/ROADMAP.md`. No billing or paywalls;
+  anyone can self-host the full feature set.
 - Environment quirk (this machine): Windows App Control blocks some native `.node`/`.pyd`
   binaries. That's why SQLAlchemy is pinned `<2.1` (pure-Python fallback) and Rollup is
   overridden to `@rollup/wasm-node` in `frontend/package.json`. Both are harmless elsewhere.
