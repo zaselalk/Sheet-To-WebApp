@@ -320,7 +320,7 @@ def _sheet_name(token: str | None, current_table: str | None) -> str | None:
 
 def _maybe_eval_formula(value, subctx: dict, depth: int):
     if isinstance(value, str) and value.startswith("="):
-        return evaluate(value, subctx, depth + 1)
+        return first_scalar(evaluate(value, subctx, depth + 1))
     return value
 
 
@@ -374,9 +374,9 @@ def _range_values(range_text: str, ctx: dict, depth: int = 0) -> list[Any]:
         formulas = r.get("formulas_by_letter", {})
         for L in _letters_between(c1, c2):
             if L in formulas:
-                values.append(_cached_eval(
+                values.append(first_scalar(_cached_eval(
                     ctx, (sheet, r.get("excel_row"), L), formulas[L],
-                    _row_formulas_ctx(ctx, r, sheet), depth))
+                    _row_formulas_ctx(ctx, r, sheet), depth)))
             elif L in by and by[L] is not None and by[L] != "":
                 values.append(by[L])
     return values
@@ -502,33 +502,38 @@ def _eval_lookup(func: str, argstr: str, ctx: dict, depth: int) -> Any:
     return None
 
 
-def _cell_value(sheet_tok, col_letter, row_num, ctx, depth: int = 0) -> Any:
+def _cell_value(sheet_tok, col_letter, row_num, ctx, depth: int = 0, raw: bool = False) -> Any:
+    """Cell value; formula cells are evaluated (scalarised unless raw=True,
+    which preserves array results for spill references)."""
+    def _ret(v):
+        return v if raw else first_scalar(v)
+
     sheet = _sheet_name(sheet_tok, ctx.get("current_table"))
     current_formulas = ctx.get("formulas_by_letter", {}) or {}
     cur_key = (sheet, ctx.get("current_excel_row") or ctx.get("base_row"), col_letter)
     # same-row reference to a formula cell -> evaluate it first (chained calcs)
     if sheet == ctx.get("current_table") and row_num == ctx.get("base_row"):
         if col_letter in current_formulas:
-            return _cached_eval(ctx, cur_key, current_formulas[col_letter], ctx, depth)
+            return _ret(_cached_eval(ctx, cur_key, current_formulas[col_letter], ctx, depth))
         return ctx.get("by_letter", {}).get(col_letter)
     # other-row reference
     for r in ctx.get("tables", {}).get(sheet or "", []):
         if r.get("excel_row") == row_num:
             r_formulas = r.get("formulas_by_letter", {}) or {}
             if col_letter in r_formulas:
-                return _cached_eval(ctx, (sheet, row_num, col_letter),
-                                    r_formulas[col_letter],
-                                    _row_formulas_ctx(ctx, r, sheet), depth)
+                return _ret(_cached_eval(ctx, (sheet, row_num, col_letter),
+                                         r_formulas[col_letter],
+                                         _row_formulas_ctx(ctx, r, sheet), depth))
             return r.get("by_letter", {}).get(col_letter)
     if row_num == ctx.get("current_excel_row"):
         if col_letter in current_formulas:
-            return _cached_eval(ctx, cur_key, current_formulas[col_letter], ctx, depth)
+            return _ret(_cached_eval(ctx, cur_key, current_formulas[col_letter], ctx, depth))
         return ctx.get("by_letter", {}).get(col_letter)
     if sheet == ctx.get("current_table"):
         # Fallback for freshly computed rows (no excel_row identity): the
         # reference is to the row being computed.
         if col_letter in current_formulas:
-            return _cached_eval(ctx, cur_key, current_formulas[col_letter], ctx, depth)
+            return _ret(_cached_eval(ctx, cur_key, current_formulas[col_letter], ctx, depth))
         return ctx.get("by_letter", {}).get(col_letter)
     return None
 
@@ -578,7 +583,7 @@ _TOKEN_RE = re.compile(
     | (?P<str>"(?:[^"]|"")*")
     | (?P<qsheet>'(?:[^']|'')*')
     | (?P<ident>\$?[A-Za-z_\\][A-Za-z0-9_.$]*)
-    | (?P<op><=|>=|<>|[+\-*/^&(),:!<>=\[\]#@%])
+    | (?P<op><=|>=|<>|[+\-*/^&(),:!<>=\[\]#@%{};])
     )""",
     re.VERBOSE,
 )
@@ -666,6 +671,9 @@ class _Parser:
         if depth > 100:
             raise _EvalError("expression too deeply nested")
         tok = self.peek()
+        if tok == ("op", "@"):
+            self.next()
+            return ("implicit", self.parse_unary(depth + 1))
         if tok[0] == "op" and tok[1] in ("-", "+"):
             self.next()
             return ("unary", tok[1], self.parse_unary(depth + 1))
@@ -673,9 +681,14 @@ class _Parser:
 
     def parse_postfix(self, depth):
         node = self.parse_primary(depth)
-        while self.peek() == ("op", "%"):
-            self.next()
-            node = ("percent", node)
+        while self.peek() in (("op", "%"), ("op", "#")):
+            op = self.next()[1]
+            if op == "#":
+                if node[0] not in ("cell", "range"):
+                    raise _EvalError("spill reference needs a cell/range anchor")
+                node = ("spill", node)
+            else:
+                node = ("percent", node)
         return node
 
     def _cell_from_token(self, tok):
@@ -733,7 +746,26 @@ class _Parser:
             self.expect_op(")")
             return node
         if kind == "op" and val == "{":
-            raise _EvalError("array constants are unsupported")
+            rows_nodes: list[list] = []
+            row_nodes: list = []
+            while True:
+                if self.peek() == ("op", "}"):
+                    break
+                if self.peek()[0] == "end":
+                    raise _EvalError("unterminated array constant")
+                row_nodes.append(self.parse_comparison(depth + 1))
+                if self.peek() == ("op", ","):
+                    self.next()
+                    continue
+                if self.peek() == ("op", ";"):
+                    self.next()
+                    rows_nodes.append(row_nodes)
+                    row_nodes = []
+                    continue
+                break
+            self.expect_op("}")
+            rows_nodes.append(row_nodes)
+            return ("arraylit", rows_nodes)
         if kind == "qsheet":
             self.expect_op("!")
             return self._parse_ref_target(val[1:-1].replace("''", "'"))
@@ -896,6 +928,60 @@ def _truthy(v) -> bool:
     raise _EvalError("not a logical value")
 
 
+def first_scalar(v):
+    """Scalar (top-left) value of a possibly-array result — what a single
+    cell shows when its formula spills."""
+    while isinstance(v, list):
+        if not v:
+            return None
+        v = v[0]
+    return v
+
+
+def _flat_values(v):
+    if isinstance(v, list):
+        out: list[Any] = []
+        for x in v:
+            out.extend(_flat_values(x))
+        return out
+    return [v]
+
+
+def _values_of_arg(node, ctx, depth):
+    """Flat values of a range-like argument (range / array constant / spill /
+    array-returning call). Raises _EvalError for plain scalars."""
+    if node[0] == "range":
+        return _range_values(_range_text(node), ctx, depth)
+    v = _eval_node(node, ctx, depth)
+    if isinstance(v, list):
+        return _flat_values(v)
+    raise _EvalError("expected a range")
+
+
+def _as_matrix(node, ctx, depth):
+    """Argument as a list-of-rows matrix (ranges keep blank alignment)."""
+    if node[0] == "range":
+        sheet, rows, letters = _bounded_rows(node, ctx)
+        return [[_row_cell_value(r, letter, ctx, sheet, depth) for letter in letters]
+                for r in rows]
+    if node[0] == "structured":
+        return _as_matrix(_resolve_structured(node, ctx), ctx, depth)
+    v = _eval_node(node, ctx, depth)
+    if isinstance(v, list):
+        if v and all(isinstance(x, list) for x in v):
+            return [list(x) for x in v]
+        return [[x] for x in v]
+    return [[v]]
+
+
+def _matrix_result(matrix):
+    if not matrix:
+        return []
+    if len(matrix[0]) == 1:
+        return [row[0] for row in matrix]
+    return matrix
+
+
 def _flatten_tagged(args, ctx, depth):
     """Evaluate argument nodes to (value, from_range) pairs."""
     out = []
@@ -920,10 +1006,18 @@ def _flatten_tagged(args, ctx, depth):
         if a[0] == "range":
             for v in _range_values(_range_text(a), ctx, depth):
                 out.append((v, True))
+        elif a[0] in ("arraylit", "spill"):
+            for v in _flat_values(_eval_node(a, ctx, depth)):
+                out.append((v, True))
         elif a[0] == "blank":
             continue
         else:
-            out.append((_eval_node(a, ctx, depth), False))
+            v = _eval_node(a, ctx, depth)
+            if isinstance(v, list):
+                for x in _flat_values(v):
+                    out.append((x, False))
+            else:
+                out.append((v, False))
     return out
 
 
@@ -946,8 +1040,8 @@ def _bounded_rows(range_node, ctx):
 def _row_cell_value(row, letter, ctx, sheet, depth):
     formulas = row.get("formulas_by_letter", {}) or {}
     if letter in formulas:
-        return _cached_eval(ctx, (sheet, row.get("excel_row"), letter),
-                            formulas[letter], _row_formulas_ctx(ctx, row, sheet), depth)
+        return first_scalar(_cached_eval(ctx, (sheet, row.get("excel_row"), letter),
+                            formulas[letter], _row_formulas_ctx(ctx, row, sheet), depth))
     return row.get("by_letter", {}).get(letter)
 
 
@@ -990,6 +1084,135 @@ def _eval_call(name: str, args: list, ctx: dict, depth: int):
         return val
     # Resolve structured references for all remaining handlers
     args = [_resolve_structured(a, ctx) if a[0] == "structured" else a for a in args]
+    # ---- dynamic-array functions (C3): results are lists/matrices; a single
+    # cell shows the top-left element (see first_scalar at import sites).
+    if name == "RANDARRAY":
+        raise _EvalError("volatile RANDARRAY unsupported (cached fallback)")
+    if name == "FILTER":
+        if len(args) < 2:
+            raise _EvalError("FILTER needs at least 2 args")
+        mat = _as_matrix(args[0], ctx, depth)
+        inc = _as_matrix(args[1], ctx, depth)
+        inc_flat = [row[0] if row else None for row in inc]
+        if len(inc_flat) == len(mat):
+            out_rows = [row for i, row in enumerate(mat) if _truthy(inc_flat[i])]
+        elif mat and len(inc) == 1 and len(inc[0]) == len(mat[0]):
+            keep = [_truthy(v) for v in inc[0]]
+            out_rows = [[v for j, v in enumerate(row) if keep[j]] for row in mat]
+        elif mat and len(inc_flat) == len(mat[0]):
+            keep = [_truthy(v) for v in inc_flat]
+            out_rows = [[v for j, v in enumerate(row) if keep[j]] for row in mat]
+        else:
+            raise _EvalError("FILTER include size mismatch")
+        if not out_rows:
+            if len(args) > 2 and args[2][0] != "blank":
+                return _eval_node(args[2], ctx, depth)
+            raise _EvalError("FILTER produced no rows")
+        return _matrix_result(out_rows)
+    if name == "UNIQUE":
+        if not args:
+            raise _EvalError("UNIQUE needs an array")
+        mat = _as_matrix(args[0], ctx, depth)
+        by_col = len(args) > 1 and args[1][0] != "blank" and _truthy(_eval_node(args[1], ctx, depth))
+        exactly_once = len(args) > 2 and args[2][0] != "blank" and _truthy(_eval_node(args[2], ctx, depth))
+
+        def _transpose(m):
+            return [list(col) for col in zip(*m)] if m else []
+
+        work = _transpose(mat) if by_col else mat
+        counts: dict[tuple, int] = {}
+        order: list[tuple] = []
+        sig_rows: dict[tuple, list] = {}
+        for row in work:
+            sig = tuple(str(v) for v in row)
+            if sig not in counts:
+                order.append(sig)
+                sig_rows[sig] = row
+            counts[sig] = counts.get(sig, 0) + 1
+        picked = [sig_rows[s] for s in order if counts[s] == 1] if exactly_once \
+            else [sig_rows[s] for s in order]
+        return _transpose(picked) if by_col else _matrix_result(picked)
+    if name == "SORT":
+        if not args:
+            raise _EvalError("SORT needs an array")
+        mat = _as_matrix(args[0], ctx, depth)
+        sort_index = 1
+        if len(args) > 1 and args[1][0] != "blank":
+            sort_index = int(_num(_eval_node(args[1], ctx, depth)))
+        descending = len(args) > 2 and args[2][0] != "blank" and _num(_eval_node(args[2], ctx, depth)) < 0
+        by_col = len(args) > 3 and args[3][0] != "blank" and _truthy(_eval_node(args[3], ctx, depth))
+
+        def _transpose(m):
+            return [list(col) for col in zip(*m)] if m else []
+
+        work = _transpose(mat) if by_col else mat
+        idx = max(0, sort_index - 1)
+        from functools import cmp_to_key
+
+        def _cmp(a, b):
+            av = a[idx] if idx < len(a) else None
+            bv = b[idx] if idx < len(b) else None
+            r = _compare_vals(av, bv)
+            return -r if descending else r
+
+        sorted_rows = sorted(work, key=cmp_to_key(_cmp))
+        return _transpose(sorted_rows) if by_col else _matrix_result(sorted_rows)
+    if name == "SORTBY":
+        if len(args) < 3:
+            raise _EvalError("SORTBY needs array + key(s)")
+        mat = _as_matrix(args[0], ctx, depth)
+        keys = []
+        for i in range(1, len(args) - 1, 2):
+            kvals = [row[0] if row else None for row in _as_matrix(args[i], ctx, depth)]
+            order_v = _num(_eval_node(args[i + 1], ctx, depth)) if args[i + 1][0] != "blank" else 1
+            keys.append((kvals, order_v < 0))
+        from functools import cmp_to_key
+
+        def _cmp_by(a_i, b_i):
+            for kvals, desc in keys:
+                av = kvals[a_i] if a_i < len(kvals) else None
+                bv = kvals[b_i] if b_i < len(kvals) else None
+                r = _compare_vals(av, bv)
+                if r:
+                    return -r if desc else r
+            return 0
+
+        order_idx = sorted(range(len(mat)), key=cmp_to_key(_cmp_by))
+        return _matrix_result([mat[i] for i in order_idx])
+    if name == "SEQUENCE":
+        if not args or args[0][0] == "blank":
+            raise _EvalError("SEQUENCE needs rows")
+        n_rows = int(_num(_eval_node(args[0], ctx, depth)))
+        n_cols = int(_num(_eval_node(args[1], ctx, depth))) if len(args) > 1 and args[1][0] != "blank" else 1
+        start_v = _num(_eval_node(args[2], ctx, depth)) if len(args) > 2 and args[2][0] != "blank" else 1
+        step_v = _num(_eval_node(args[3], ctx, depth)) if len(args) > 3 and args[3][0] != "blank" else 1
+        vals = []
+        for i in range(max(0, n_rows) * max(0, n_cols)):
+            v = start_v + step_v * i
+            vals.append(int(v) if float(v).is_integer() else v)
+        matrix = [vals[r * n_cols:(r + 1) * n_cols] for r in range(max(0, n_rows))]
+        return _matrix_result(matrix)
+    if name in ("TAKE", "DROP"):
+        if len(args) < 2:
+            raise _EvalError(f"{name} needs array + count")
+        mat = _as_matrix(args[0], ctx, depth)
+        n_take = int(_num(_eval_node(args[1], ctx, depth)))
+        if name == "TAKE":
+            out_rows = mat[:n_take] if n_take >= 0 else mat[n_take:]
+        else:
+            out_rows = mat[n_take:] if n_take >= 0 else mat[:n_take]
+        if len(args) > 2 and args[2][0] != "blank":
+            n_cols_take = int(_num(_eval_node(args[2], ctx, depth)))
+            if n_cols_take >= 0:
+                out_rows = [row[:n_cols_take] for row in out_rows]
+            else:
+                out_rows = [row[n_cols_take:] for row in out_rows]
+        return _matrix_result(out_rows)
+    if name == "TRANSPOSE":
+        if not args:
+            raise _EvalError("TRANSPOSE needs an array")
+        mat = _as_matrix(args[0], ctx, depth)
+        return [list(col) for col in zip(*mat)] if mat else []
     if name == "TRUE":
         return True
     if name == "FALSE":
@@ -1019,20 +1242,20 @@ def _eval_call(name: str, args: list, ctx: dict, depth: int):
             texts.append(_excel_str(v))
         return delim.join(texts)
     if name == "SUMPRODUCT":
-        if len(args) < 2 or not all(a[0] == "range" for a in args):
+        if len(args) < 2:
             raise _EvalError("SUMPRODUCT needs range arguments")
-        lists = [_range_values(_range_text(a), ctx, depth) for a in args]
+        lists = [_values_of_arg(a, ctx, depth) for a in args]
         n = min(len(lst) for lst in lists)
         return sum(math.prod(_num(lst[i]) for lst in lists) for i in range(n))
     if name in ("COUNTIF", "SUMIF", "AVERAGEIF"):
-        if len(args) < 2 or args[0][0] != "range":
+        if len(args) < 2:
             raise _EvalError(f"{name} needs a criteria range")
         crit = _eval_node(args[1], ctx, depth)
-        crit_vals = _range_values(_range_text(args[0]), ctx, depth)
+        crit_vals = _values_of_arg(args[0], ctx, depth)
         if name == "COUNTIF":
             return sum(1 for v in crit_vals if _criteria_match(v, crit))
-        target = (_range_values(_range_text(args[2]), ctx, depth)
-                  if len(args) > 2 and args[2][0] == "range" else crit_vals)
+        target = (_values_of_arg(args[2], ctx, depth)
+                  if len(args) > 2 and args[2][0] in ("range", "arraylit", "spill", "call") else crit_vals)
         matched = [_num(target[i]) for i, v in enumerate(crit_vals)
                    if i < len(target) and _criteria_match(v, crit)
                    and isinstance(target[i], (int, float)) and not isinstance(target[i], bool)]
@@ -1045,9 +1268,7 @@ def _eval_call(name: str, args: list, ctx: dict, depth: int):
             raise _EvalError(f"{name} malformed")
         pairs = []
         for i in range(start, len(args), 2):
-            if args[i][0] != "range":
-                raise _EvalError(f"{name} needs ranges")
-            pairs.append((_range_values(_range_text(args[i]), ctx, depth),
+            pairs.append((_values_of_arg(args[i], ctx, depth),
                           _eval_node(args[i + 1], ctx, depth)))
 
         def _matches(row_i):
@@ -1055,9 +1276,7 @@ def _eval_call(name: str, args: list, ctx: dict, depth: int):
         n = min(len(v) for v, _c in pairs)
         if name == "COUNTIFS":
             return sum(1 for i in range(n) if _matches(i))
-        if args[0][0] != "range":
-            raise _EvalError(f"{name} needs a target range")
-        target = _range_values(_range_text(args[0]), ctx, depth)
+        target = _values_of_arg(args[0], ctx, depth)
         matched = [_num(target[i]) for i in range(min(n, len(target)))
                    if _matches(i) and isinstance(target[i], (int, float)) and not isinstance(target[i], bool)]
         if name == "SUMIFS":
@@ -1296,6 +1515,30 @@ def _resolve_structured(node, ctx):
     return ("range", meta["sheet"], letter, meta["data_start"], letter, meta["data_end"])
 
 
+def _apply_binop(op, left, right):
+    if op == "&":
+        return _excel_str(left) + _excel_str(right)
+    if op in ("=", "<>", "<", ">", "<=", ">="):
+        cmp_r = _compare_vals(left, right) if op != "=" else (0 if _compare_vals(left, right) == 0 else 1)
+        return {"=": cmp_r == 0, "<>": cmp_r != 0, "<": cmp_r < 0,
+                ">": cmp_r > 0, "<=": cmp_r <= 0, ">=": cmp_r >= 0}[op]
+    ln = _to_serial(left) if isinstance(left, (datetime, date)) else _arith_num(left)
+    rn = _to_serial(right) if isinstance(right, (datetime, date)) else _arith_num(right)
+    if op == "+":
+        return ln + rn
+    if op == "-":
+        return ln - rn
+    if op == "*":
+        return ln * rn
+    if op == "/":
+        if rn == 0:
+            raise _EvalError("division by zero")
+        return ln / rn
+    if op == "^":
+        return ln ** rn
+    raise _EvalError(f"bad operator {op}")
+
+
 def _eval_node(node, ctx, depth):
     kind = node[0]
     if kind in ("num", "str", "bool"):
@@ -1324,40 +1567,89 @@ def _eval_node(node, ctx, depth):
         sub = _Parser(_tokenize(str(target))).parse()
         return _eval_node(sub, ctx, depth)
     if kind == "percent":
-        return _arith_num(_eval_node(node[1], ctx, depth)) / 100
+        v = _eval_node(node[1], ctx, depth)
+        if isinstance(v, list):
+            return [_arith_num(x) / 100 for x in _flat_values(v)]
+        return _arith_num(v) / 100
     if kind == "unary":
         v = _eval_node(node[2], ctx, depth)
+        if isinstance(v, list):
+            return [(-_arith_num(x) if node[1] == "-" else _arith_num(x))
+                    for x in _flat_values(v)]
         if isinstance(v, (datetime, date)):
             num = _to_serial(v)
         else:
             num = _arith_num(v)
         return -num if node[1] == "-" else num
+    if kind == "arraylit":
+        rows_nodes = node[1]
+        matrix = [[first_scalar(_eval_node(c, ctx, depth)) for c in row] for row in rows_nodes]
+        if len(matrix) == 1:
+            return list(matrix[0])
+        return matrix
+    if kind == "spill":
+        base = node[1]
+        if base[0] == "cell":
+            _k, b_sheet, b_col, b_row = base
+            v = _cell_value(b_sheet, b_col, b_row, ctx, depth, raw=True)
+            if isinstance(v, list):
+                return v
+            return [v] if v is not None else []
+        if base[0] == "range":
+            return _range_values(_range_text(base), ctx, depth)
+        v = _eval_node(base, ctx, depth)
+        return v if isinstance(v, list) else [v]
+    if kind == "implicit":
+        operand = node[1]
+        if operand[0] == "range":
+            _k, _s, c1, r1, c2, _r2 = operand
+            vals = _range_values(_range_text(operand), ctx, depth)
+            cur = ctx.get("current_excel_row") or ctx.get("base_row")
+            if r1 is not None and cur is not None:
+                width = len(_letters_between(c1, c2)) if c2 else 1
+                idx = (cur - r1) * width
+                if 0 <= idx < len(vals):
+                    return vals[idx]
+                raise _EvalError("implicit intersection out of range")
+            return first_scalar(vals)
+        return first_scalar(_eval_node(operand, ctx, depth))
     if kind == "binop":
         op = node[1]
-        left = _eval_node(node[2], ctx, depth)
-        right = _eval_node(node[3], ctx, depth)
-        if op == "&":
-            return _excel_str(left) + _excel_str(right)
-        if op in ("=", "<>", "<", ">", "<=", ">="):
-            cmp_r = _compare_vals(left, right) if op != "=" else (0 if _compare_vals(left, right) == 0 else 1)
-            return {"=": cmp_r == 0, "<>": cmp_r != 0, "<": cmp_r < 0,
-                    ">": cmp_r > 0, "<=": cmp_r <= 0, ">=": cmp_r >= 0}[op]
-        # arithmetic (dates convert to serials; date +/- number stays serial)
-        ln = _to_serial(left) if isinstance(left, (datetime, date)) else _arith_num(left)
-        rn = _to_serial(right) if isinstance(right, (datetime, date)) else _arith_num(right)
-        if op == "+":
-            return ln + rn
-        if op == "-":
-            return ln - rn
-        if op == "*":
-            return ln * rn
-        if op == "/":
-            if rn == 0:
-                raise _EvalError("division by zero")
-            return ln / rn
-        if op == "^":
-            return ln ** rn
-        raise _EvalError(f"bad operator {op}")
+
+        def _operand(n):
+            if n[0] == "range":
+                return _range_values(_range_text(n), ctx, depth)
+            if n[0] == "structured":
+                resolved = _resolve_structured(n, ctx)
+                if resolved[0] == "range":
+                    return _range_values(_range_text(resolved), ctx, depth)
+            return _eval_node(n, ctx, depth)
+
+        left = _operand(node[2])
+        right = _operand(node[3])
+        if isinstance(left, list) or isinstance(right, list):
+            lf = _flat_values(left) if isinstance(left, list) else None
+            rf = _flat_values(right) if isinstance(right, list) else None
+            if lf is not None and rf is not None:
+                if len(lf) == len(rf):
+                    n_el = len(lf)
+                elif len(lf) == 1:
+                    n_el = len(rf)
+                elif len(rf) == 1:
+                    n_el = len(lf)
+                else:
+                    raise _EvalError("array size mismatch")
+            elif lf is not None:
+                n_el = len(lf)
+            else:
+                n_el = len(rf)
+            out = []
+            for i in range(n_el):
+                lv = lf[i % len(lf)] if lf else left
+                rv = rf[i % len(rf)] if rf else right
+                out.append(_apply_binop(op, lv, rv))
+            return out
+        return _apply_binop(op, left, right)
     if kind == "call":
         return _eval_call(node[1], node[2], ctx, depth)
     raise _EvalError(f"bad node {kind}")

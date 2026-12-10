@@ -332,7 +332,7 @@ def compute_calculated(db: Session, the_app: App, table: AppTable, data: dict) -
                    if c.get("letter") and c.get("is_calculated") and c.get("formula")},
                "current_table": table.sheet_name,
                "current_excel_row": col.get("formula_base_row") or 2, "tables": tables_ctx}
-        data[col["name"]] = fx.evaluate(formula_text, ctx)
+        data[col["name"]] = fx.first_scalar(fx.evaluate(formula_text, ctx))
     return data
 
 

@@ -56,7 +56,7 @@ Three ways to run a converted system:
 | Golden sheet-inclusion accuracy | 5/5 |
 | Formula agreement vs Excel cached values | **88.7%** of scorable sampled cells (9,507/10,716; 0 empty-where-Excel-has-a-value after C3.0 fallback) |
 | Slowest files | 20 MB sales file ≈ 129 s · flood archive ≈ 96 s · 263k-row ERP export ≈ 68 s |
-| Tests | 56 passing (unit + API + exporter + WASM-sync guard + fuzz) |
+| Tests | 57 passing (unit + API + exporter + WASM-sync guard + fuzz) |
 
 Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 `RAND` (volatile/simulation), `NORM.INV`/`LOG`, `OFFSET`, `RANK.EQ`.
@@ -70,7 +70,7 @@ Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 | C0 | Benchmark corpus & harness | M | ✅ Done |
 | C1 | Sheet segmentation & understanding | L | ✅ Done (incl. adjacent side-by-side) |
 | C2 | Type inference & data quality v2 | M | ✅ Done |
-| C3 | Formula engine v2 (incl. cached-value fallback) | L | ⬜ Next |
+| C3 | Formula engine v2 (incl. cached-value fallback) | L | 🔨 Core done (AST, structured refs, dynamic arrays basic) |
 | C4 | Formats, performance & async processing | L | 🔨 Formats + CSV + async jobs done; streaming next |
 | C5 | Relationships & data modelling | M | 🔨 Scoring + dropdown-source suggestions done |
 | C6 | Diagnostics & trust UX in Review | M | 🔨 v2 done (mismatches, override, bulk apply, trace) |
@@ -181,9 +181,15 @@ zero silent empties.
 (agreement 61.2% → 69.1%), then a tokenizer+AST evaluator replacing the
 regex/`eval` engine (agreement → 81.9%), then iterative row-order
 evaluation with a workbook-wide memoised cache (agreement → **88.7%**;
-previous-row chains resolve exactly). Remaining in C3: structured
-references, dynamic arrays. `DATEDIF`/`OFFSET` and workbook defined names
-in formulas are supported.
+previous-row chains resolve exactly). Structured references
+(`Table[Column]`, `Table[@Column]`) and dynamic arrays delivered —
+`FILTER`/`UNIQUE`/`SORT`/`SORTBY`/`SEQUENCE`/`TAKE`/`DROP`/`TRANSPOSE`,
+spill references (`A1#`), implicit intersection (`@`), elementwise array
+binops and array constants; single cells show the spill's top-left value,
+`RANDARRAY` falls back to cached values with a warning. `DATEDIF`/`OFFSET`
+and workbook defined names in formulas are supported. Remaining in C3:
+`LAMBDA`/`MAP`/`TEXTSPLIT`-family functions and the residual ~11% mismatch
+tail (flagged per-column via `cached_mismatches`, C6).
 
 Milestone 3.0 (quick win, first):
 - **Cached-value fallback:** dual-load (`data_only=False/True`); when the

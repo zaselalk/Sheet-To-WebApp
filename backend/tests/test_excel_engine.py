@@ -238,6 +238,48 @@ def test_sumproduct_textjoin_rank_and_conditional_aggs():
     assert fx.evaluate("=VAR.S(C2:C4)", ctx) == 100
 
 
+def test_dynamic_arrays_filter_unique_sort_spill():
+    rows = [
+        {"by_letter": {"A": "x", "B": 30}, "excel_row": 2, "formulas_by_letter": {}},
+        {"by_letter": {"A": "y", "B": 10}, "excel_row": 3, "formulas_by_letter": {}},
+        {"by_letter": {"A": "x", "B": 20}, "excel_row": 4, "formulas_by_letter": {}},
+        {"by_letter": {"A": "x", "B": 20}, "excel_row": 5, "formulas_by_letter": {}},
+    ]
+    ctx = _ctx({}, tables={"T": rows})
+    # FILTER with a range-comparison include: only the two x-rows with B>=20.. all x rows (3)
+    assert fx.evaluate('=FILTER(A2:A5,A2:A5="x")', ctx) == ["x", "x", "x"]
+    assert fx.evaluate('=FILTER(B2:B5,B2:B5>=20)', ctx) == [30, 20, 20]
+    # UNIQUE keeps first-seen order; exactly-once drops repeats
+    assert fx.evaluate("=UNIQUE(A2:A5)", ctx) == ["x", "y"]
+    assert fx.evaluate("=UNIQUE(A2:A5,FALSE,TRUE)", ctx) == ["y"]
+    # SORT ascending / descending by the single column
+    assert fx.evaluate("=SORT(B2:B5)", ctx) == [10, 20, 20, 30]
+    assert fx.evaluate("=SORT(B2:B5,1,-1)", ctx) == [30, 20, 20, 10]
+    # SEQUENCE / TAKE / DROP / TRANSPOSE / array constants
+    assert fx.evaluate("=SEQUENCE(3)", ctx) == [1, 2, 3]
+    assert fx.evaluate("=SEQUENCE(3,1,10,5)", ctx) == [10, 15, 20]
+    assert fx.evaluate("=TAKE(B2:B5,2)", ctx) == [30, 10]
+    assert fx.evaluate("=DROP(B2:B5,2)", ctx) == [20, 20]
+    assert fx.evaluate("=SUM({1,2,3})", ctx) == 6
+    # Spill reference to an anchor cell holding a FILTER formula
+    rows2 = [
+        {"by_letter": {"A": 5, "B": 7}, "excel_row": 2,
+         "formulas_by_letter": {"C": "=FILTER(A2:B2,A2:B2>0)"}},
+    ]
+    ctx2 = _ctx({}, tables={"T": rows2})
+    ctx2["formulas_by_letter"] = {"C": "=FILTER(A2:B2,A2:B2>0)", "D": "=SUM(C2#)"}
+    assert fx.evaluate("=SUM(C2#)", ctx2) == 12
+    # first_scalar: a lone spill-formula cell shows its top-left value
+    assert fx.first_scalar(fx.evaluate("=FILTER(B2:B5,B2:B5>=20)", ctx)) == 30
+    # Implicit intersection picks the current-row element of a range
+    ctx3 = _ctx({}, tables={"T": rows})
+    ctx3["current_excel_row"] = 3
+    ctx3["base_row"] = 3
+    assert fx.evaluate("=@B2:B5", ctx3) == 10
+    # Elementwise binop inside an aggregate
+    assert fx.evaluate("=SUM(B2:B5*2)", ctx) == 2 * (30 + 10 + 20 + 20)
+
+
 def test_serial_date_column_conversion():
     import io as _io
     from openpyxl import Workbook as _WB

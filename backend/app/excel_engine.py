@@ -1272,7 +1272,8 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                 raw = rw["values"][ci]
                 if _is_formula(raw):
                     col_formula.setdefault(pos, (raw, rw["excel_row"]))
-                    evaluated = fx.evaluate(raw, ctx)
+                    # Array results scalarise to the anchor cell's top-left value.
+                    evaluated = fx.first_scalar(fx.evaluate(raw, ctx))
                     cached_val = (cached_ws.cell(row=rw["excel_row"], column=ci + 1).value
                                   if cached_ws is not None else None)
                     has_cached = (cached_val is not None
