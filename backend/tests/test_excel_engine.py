@@ -597,3 +597,75 @@ def test_previous_row_chain_long():
     parsed = _parse_wb(wb)
     vals = [row["val"] for row in parsed["sheets"][0]["rows"]]
     assert vals[-1] == 10 * 2 ** 12
+
+
+def test_adjacent_side_by_side_offset_headers_split():
+    # No blank separator, no Excel Table: main table header at row 3,
+    # stats block header at row 2 directly against it (purchase-order style).
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Data"
+    ws.append(["Orders", None, None, None, None, None])
+    ws.append([None, None, None, "Metric", "Value", "Count"])
+    ws.append(["Order ID", "Customer", "Amount", "sales", 3, 1])
+    ws.append([1, "Acme", 10, "sales", 3, 1])
+    ws.append([2, "Globex", 20, "sales", 3, 1])
+    ws.append([3, "Acme", 30, None, None, None])
+    ws.append([4, "Umbrella", 40, None, None, None])
+    ws.append([5, "Globex", 50, None, None, None])
+    parsed = _parse_wb(wb)
+    segs = [s for s in parsed["sheets"] if s["sheet_name"] == "Data"]
+    assert len(segs) == 2
+    colsets = [{c["name"] for c in s["columns"]} for s in segs]
+    assert {"Order ID", "Customer", "Amount"} in colsets
+    assert {"Metric", "Value", "Count"} in colsets
+
+
+def test_adjacent_side_by_side_title_and_shorter_block_split():
+    # Same header row, but each block has its own title above and the right
+    # block ends several rows before the left one.
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Data"
+    ws.append(["Orders", None, None, "Stats", None])
+    ws.append(["Order ID", "Customer", "Amount", "Metric", "Value"])
+    ws.append([1, "Acme", 10, "sales", 3])
+    ws.append([2, "Globex", 20, "sales", 3])
+    ws.append([3, "Acme", 30, "costs", 1])
+    ws.append([4, "Umbrella", 40, None, None])
+    ws.append([5, "Globex", 50, None, None])
+    ws.append([6, "Acme", 60, None, None])
+    ws.append([7, "Umbrella", 70, None, None])
+    parsed = _parse_wb(wb)
+    segs = [s for s in parsed["sheets"] if s["sheet_name"] == "Data"]
+    assert len(segs) == 2
+    colsets = [{c["name"] for c in s["columns"]} for s in segs]
+    assert {"Order ID", "Customer", "Amount"} in colsets
+    assert {"Metric", "Value"} in colsets
+
+
+def test_wide_table_with_group_headers_not_split():
+    # Guard against false positives: one table, group titles above headers,
+    # all columns populated to the last row — must stay a single segment.
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Wide"
+    ws.merge_cells("A1:C1")
+    ws.merge_cells("D1:F1")
+    ws["A1"] = "Identity"
+    ws["D1"] = "Financial"
+    ws.append(["First", "Last", "City", "Amount", "Tax", "Total"])
+    # append() wrote at row 1 next to merges; rewrite header/data rows explicitly
+    ws["A2"], ws["B2"], ws["C2"] = "First", "Last", "City"
+    ws["D2"], ws["E2"], ws["F2"] = "Amount", "Tax", "Total"
+    for i in range(4):
+        ws.append([f"F{i}", f"L{i}", "Town", 10 + i, 1, 11 + i])
+    parsed = _parse_wb(wb)
+    segs = [s for s in parsed["sheets"] if s["sheet_name"] == "Wide"]
+    assert len(segs) == 1
+    assert [c["name"] for c in segs[0]["columns"]] == [
+        "Identity: First", "Identity: Last", "Identity: City",
+        "Financial: Amount", "Financial: Tax", "Financial: Total"]

@@ -56,7 +56,7 @@ Three ways to run a converted system:
 | Golden sheet-inclusion accuracy | 5/5 |
 | Formula agreement vs Excel cached values | **88.7%** of scorable sampled cells (9,507/10,716; 0 empty-where-Excel-has-a-value after C3.0 fallback) |
 | Slowest files | 20 MB sales file ≈ 129 s · flood archive ≈ 96 s · 263k-row ERP export ≈ 68 s |
-| Tests | 53 passing (unit + API + exporter + WASM-sync guard + fuzz) |
+| Tests | 56 passing (unit + API + exporter + WASM-sync guard + fuzz) |
 
 Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 `RAND` (volatile/simulation), `NORM.INV`/`LOG`, `OFFSET`, `RANK.EQ`.
@@ -68,7 +68,7 @@ Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 | Phase | Goal | Size | Status |
 |---|---|---|---|
 | C0 | Benchmark corpus & harness | M | ✅ Done |
-| C1 | Sheet segmentation & understanding | L | 🔨 In progress (slices 1–3 done) |
+| C1 | Sheet segmentation & understanding | L | ✅ Done (incl. adjacent side-by-side) |
 | C2 | Type inference & data quality v2 | M | ✅ Done |
 | C3 | Formula engine v2 (incl. cached-value fallback) | L | ⬜ Next |
 | C4 | Formats, performance & async processing | L | 🔨 Formats + CSV + async jobs done; streaming next |
@@ -122,8 +122,10 @@ and repeated-header row exclusion, Excel-Table blocks, vertical blank-band
 segmentation, horizontal blank-column segmentation, and transposed-form
 conversion to a one-row field table (multiple tables per sheet, each with
 its own range/header; golden inclusion 5/5, formula agreement unchanged
-at 61.2%). Remaining in C1: adjacent side-by-side blocks with neither an
-Excel Table nor a blank separator (e.g. purchase-order stats blocks).
+at 61.2%). Adjacent side-by-side blocks (neither Excel Table nor blank
+separator, e.g. purchase-order stats blocks) split on conservative signals:
+offset header depths with sparse titles, or shared header row with per-block
+titles plus one block ending >=3 rows earlier. **C1 complete.**
 
 Tasks:
 - Multi-row / merged headers: flatten parent+child header bands

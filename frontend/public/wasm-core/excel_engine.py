@@ -565,9 +565,9 @@ def _split_horizontal_blocks(ws, blocks: list[dict], entries_by_row: dict) -> li
 
     Each resulting column segment needs its own header candidate in the
     band's top rows; single populated columns attach to a neighbouring
-    segment instead of becoming tables of their own. Adjacent blocks with
-    no blank separator and no Excel Table are left merged (documented
-    limitation — see roadmap C1 remainder).
+    segment instead of becoming tables of their own. Truly adjacent blocks
+    (no blank separator) are handled afterwards by
+    `_split_adjacent_blocks`.
     """
     out: list[dict] = []
     for block in blocks:
@@ -622,6 +622,112 @@ def _split_horizontal_blocks(ws, blocks: list[dict], entries_by_row: dict) -> li
             out.extend(finals)
         else:
             out.append(block)
+    return out
+
+
+def _split_adjacent_blocks(ws, blocks: list[dict], entries_by_row: dict) -> list[dict]:
+    """Split vertical bands side-by-side even without a blank separator or
+    Excel Table (C1 remainder, e.g. purchase-order stats blocks sitting
+    directly against the main table).
+
+    Conservative signals only — a normal wide table must never split:
+    - header rows at *different* depths for the two segments, with sparse
+      title rows above the deeper segment and dense text headers; or
+    - same header row, but each segment has its own title row above it AND
+      one segment ends >=3 rows before the other (independent row counts).
+    """
+
+    def _texts(row, a, b):
+        out = []
+        for c in range(a, b + 1):
+            v = ws.cell(row=row, column=c).value
+            if isinstance(v, str) and v.strip() and not _is_formula(v):
+                out.append(v.strip())
+        return out
+
+    def _seg_filled(row, a, b):
+        entry = entries_by_row.get(row)
+        if not entry:
+            return False
+        return any(entry["values"][c - 1] is not None
+                   and not (isinstance(entry["values"][c - 1], str) and entry["values"][c - 1].strip() == "")
+                   for c in range(a, b + 1))
+
+    def _data_rows(lo_r, hi_r, a, b, header_row):
+        return sum(1 for r in range(header_row + 1, hi_r + 1) if _seg_filled(r, a, b))
+
+    def _tail_blank(lo_r, hi_r, a, b):
+        n = 0
+        for r in range(hi_r, lo_r - 1, -1):
+            if _seg_filled(r, a, b):
+                break
+            n += 1
+        return n
+
+    def _best_split(block):
+        lo_r, hi_r = block["min_row"], block["max_row"]
+        c_lo, c_hi = block["min_col"], block["max_col"]
+        if c_hi - c_lo + 1 < 5 or hi_r - lo_r + 1 < 6:
+            return None
+        scan_hi = min(hi_r, lo_r + 5)
+        best = None  # (score_key, split_col, hL, hR)
+        for split_c in range(c_lo + 2, c_hi):
+            la, lb = c_lo, split_c - 1
+            ra, rb = split_c, c_hi
+            hL, foundL = _find_header_row(ws, lo_r, scan_hi, la, lb)
+            hR, foundR = _find_header_row(ws, lo_r, scan_hi, ra, rb)
+            if not foundL or not foundR:
+                continue
+            densL = len(_texts(hL, la, lb)) / max(1, lb - la + 1)
+            densR = len(_texts(hR, ra, rb)) / max(1, rb - ra + 1)
+            if densL < 0.67 or densR < 0.67:
+                continue
+            if _data_rows(lo_r, hi_r, la, lb, hL) < 3 or _data_rows(lo_r, hi_r, ra, rb, hR) < 3:
+                continue
+            tailL, tailR = _tail_blank(lo_r, hi_r, la, lb), _tail_blank(lo_r, hi_r, ra, rb)
+            tail_signal = (tailL >= 3 and tailR == 0) or (tailR >= 3 and tailL == 0)
+            if hL != hR:
+                # rows above the deeper header must be sparse titles, not data
+                deep_h, deep_a, deep_b = (hL, la, lb) if hL > hR else (hR, ra, rb)
+                sparse = all(len(_texts(r, deep_a, deep_b)) + sum(
+                    1 for c in range(deep_a, deep_b + 1)
+                    if _is_formula(ws.cell(row=r, column=c).value)) <= 1
+                    for r in range(lo_r, deep_h))
+                if not sparse:
+                    continue
+                score = 10 + tail_signal
+            else:
+                h = hL
+                tL = _texts(h - 1, la, lb) if h - 1 >= lo_r else []
+                tR = _texts(h - 1, ra, rb) if h - 1 >= lo_r else []
+                title_signal = (1 <= len(tL) <= 2 and 1 <= len(tR) <= 2
+                                and not (set(tL) & set(tR)))
+                dup = bool(set(map(str.lower, _texts(h, la, lb)))
+                           & set(map(str.lower, _texts(h, ra, rb))))
+                score = 2 * title_signal + 2 * tail_signal + 1 * dup
+                if score < 4:
+                    continue
+            key = (score, min(lb - la + 1, rb - ra + 1))
+            if best is None or key > best[0]:
+                best = (key, split_c, hL, hR)
+        return best
+
+    def _process(block, depth):
+        if block.get("kind") != "vertical_band" or depth >= 2:
+            return [block]
+        found = _best_split(block)
+        if not found:
+            return [block]
+        _key, split_c, hL, hR = found
+        left = {**block, "max_col": split_c - 1, "header_row": hL,
+                "kind": "vertical_band", "adjacent_split": True}
+        right = {**block, "min_col": split_c, "header_row": hR,
+                 "kind": "vertical_band", "adjacent_split": True}
+        return _process(left, depth + 1) + _process(right, depth + 1)
+
+    out: list[dict] = []
+    for block in blocks:
+        out.extend(_process(block, 0))
     return out
 
 
@@ -1045,14 +1151,20 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
             })
             continue
         blocks = (_excel_table_blocks(ws)
-                  or _split_horizontal_blocks(ws, _vertical_blocks(ws, sorted(entries_by_row), n_cols), entries_by_row))
+                  or _split_adjacent_blocks(
+                      ws,
+                      _split_horizontal_blocks(ws, _vertical_blocks(ws, sorted(entries_by_row), n_cols), entries_by_row),
+                      entries_by_row))
         sheet_eval_rows: list[dict[str, Any]] = []
         eval_seen: set[int] = set()
         for seg_idx, block in enumerate(blocks, start=1):
             header_row = block["header_row"]
             header_vals = [ws.cell(row=header_row, column=c).value for c in range(1, n_cols + 1)]
             headers = _clean_headers(header_vals, n_cols)
-            headers = _apply_group_header(ws, header_row, headers)
+            # Blocks split from adjacent side-by-side layouts keep their own
+            # plain headers — the row above is a block title, not a group header.
+            if not block.get("adjacent_split"):
+                headers = _apply_group_header(ws, header_row, headers)
             raw_rows: list[dict[str, Any]] = []
             headers_lower = {h.strip().lower() for h in headers}
             for r in range(header_row + 1, block["max_row"] + 1):
