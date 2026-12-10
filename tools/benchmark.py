@@ -100,6 +100,10 @@ def worker(path: Path, sample_limit: int) -> dict:
     result["sheets"] = sheets
     result["total_rows"] = sum(s["row_count"] for s in sheets)
     result["relationships"] = len(parsed["relationships"])
+    result["relationship_list"] = [
+        {"from_table": r["from_table"], "from_column": r["from_column"],
+         "to_table": r["to_table"], "to_column": r["to_column"], "score": r.get("score")}
+        for r in parsed["relationships"]]
 
     # ---- formula agreement vs Excel cached values -------------------------
     agreement = {"sampled": 0, "match": 0, "mismatch": 0, "none_when_cached": 0, "no_oracle": 0, "unmapped": 0}
@@ -193,6 +197,7 @@ def worker(path: Path, sample_limit: int) -> dict:
 # --------------------------------------------------------------------------- #
 def golden_score(results_by_file: dict, annotations: dict) -> dict:
     header_ok = header_total = include_ok = include_total = 0
+    rel_ok = rel_expected = rel_predicted = 0
     misses = []
     for fname, spec in annotations.items():
         if fname.startswith("_"):
@@ -217,8 +222,25 @@ def golden_score(results_by_file: dict, annotations: dict) -> dict:
                     include_ok += 1
                 else:
                     misses.append(f"{fname} :: {sheet_name} include expected {exp['suggested_include']} got {got['suggested_include'] if got else 'missing'}")
+        # Golden relationships (C5): expected is the complete ground-truth
+        # link set for annotated files, so precision is meaningful there.
+        if "relationships" in spec:
+            expected = {tuple(x) for x in spec["relationships"]}
+            got_rels = {(g["from_table"], g["from_column"], g["to_table"], g["to_column"])
+                        for g in (res.get("relationship_list") if res and res.get("status") == "ok" else [])}
+            rel_expected += len(expected)
+            rel_predicted += len(got_rels)
+            rel_ok += len(expected & got_rels)
+            for missing in sorted(expected - got_rels):
+                misses.append(f"{fname} :: missing relationship {missing}")
+            for extra in sorted(got_rels - expected):
+                misses.append(f"{fname} :: unexpected relationship {extra}")
     return {"header_ok": header_ok, "header_total": header_total,
-            "include_ok": include_ok, "include_total": include_total, "misses": misses}
+            "include_ok": include_ok, "include_total": include_total,
+            "rel_ok": rel_ok, "rel_expected": rel_expected, "rel_predicted": rel_predicted,
+            "rel_precision": (rel_ok / rel_predicted if rel_predicted else None),
+            "rel_recall": (rel_ok / rel_expected if rel_expected else None),
+            "misses": misses}
 
 
 def main() -> int:
@@ -300,6 +322,10 @@ def write_report(results: list[dict], golden: dict, corpus_dir: Path, sample: in
         f"- Golden header accuracy: {golden['header_ok']}/{golden['header_total']}" +
         (f" ({100.0 * golden['header_ok'] / golden['header_total']:.0f}%)" if golden["header_total"] else ""),
         f"- Golden sheet-inclusion accuracy: {golden['include_ok']}/{golden['include_total']}",
+        f"- Golden relationships: precision {golden['rel_ok']}/{golden['rel_predicted']}" +
+        (f" ({100.0 * golden['rel_precision']:.0f}%)" if golden.get("rel_precision") is not None else "") +
+        f" · recall {golden['rel_ok']}/{golden['rel_expected']}" +
+        (f" ({100.0 * golden['rel_recall']:.0f}%)" if golden.get("rel_recall") is not None else ""),
         "", "## Per-file results\n",
         "| File |_fmt_ | Time | Sheets | Rows | Calc cols | Enums | Formula match | Status |",
         "|---|---:|---:|---:|---:|---:|---:|---|---|",

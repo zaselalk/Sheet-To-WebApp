@@ -221,6 +221,40 @@ def test_split_proposal_and_composite_key():
     assert prop["estimated_rows"] == 2
 
 
+def test_dropdown_links_only_to_key_columns():
+    # projects.Owner and tasks.Owner share the same people dropdown; neither
+    # is a key, so neither links to the other — both link to team.Name (PK).
+    from app.excel_engine import suggest_relationships
+
+    def col(name, pk=False, ctype="text", dropdown=None):
+        return {"name": name, "is_pk": pk, "type": ctype,
+                "dropdown_values": dropdown or [], "formula": None, "letter": name[0].upper()}
+
+    people = ["Ada", "Bo"]
+    sheets = [
+        {"table_name": "team", "sheet_name": "Team", "suggested_include": True,
+         "columns": [col("Name", pk=True)],
+         "rows": [{"Name": "Ada"}, {"Name": "Bo"}]},
+        {"table_name": "projects", "sheet_name": "Projects", "suggested_include": True,
+         "columns": [col("Project ID", pk=True), col("Owner", ctype="enum", dropdown=people)],
+         "rows": [{"Project ID": 1, "Owner": "Ada"}, {"Project ID": 2, "Owner": "Ada"},
+                  {"Project ID": 3, "Owner": "Bo"}]},
+        {"table_name": "tasks", "sheet_name": "Tasks", "suggested_include": True,
+         "columns": [col("Task ID", pk=True), col("Project ID"),
+                     col("Owner", ctype="enum", dropdown=people)],
+         "rows": [{"Task ID": 1, "Project ID": 1, "Owner": "Bo"},
+                  {"Task ID": 2, "Project ID": 2, "Owner": "Ada"},
+                  {"Task ID": 3, "Project ID": 3, "Owner": "Bo"},
+                  {"Task ID": 4, "Project ID": 1, "Owner": "Ada"}]},
+    ]
+    rels = {(r["from_table"], r["from_column"], r["to_table"], r["to_column"])
+            for r in suggest_relationships(sheets)}
+    assert ("projects", "Owner", "team", "Name") in rels
+    assert ("tasks", "Owner", "team", "Name") in rels
+    assert ("tasks", "Project ID", "projects", "Project ID") in rels
+    assert not any(r[1] == "Owner" and r[3] == "Owner" for r in rels)
+
+
 def test_sumproduct_textjoin_rank_and_conditional_aggs():
     rows = [
         {"by_letter": {"A": "x", "B": 2, "C": 10}, "excel_row": 2, "formulas_by_letter": {}},

@@ -56,7 +56,7 @@ Three ways to run a converted system:
 | Golden sheet-inclusion accuracy | 5/5 |
 | Formula agreement vs Excel cached values | **88.7%** of scorable sampled cells (9,507/10,716; 0 empty-where-Excel-has-a-value after C3.0 fallback) |
 | Slowest files | 20 MB sales file ≈ 129 s · flood archive ≈ 96 s · 263k-row ERP export ≈ 68 s |
-| Tests | 58 passing (unit + API + exporter + WASM-sync guard + fuzz) |
+| Tests | 59 passing (unit + API + exporter + WASM-sync guard + fuzz) |
 
 Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 `RAND` (volatile/simulation), `NORM.INV`/`LOG`, `OFFSET`, `RANK.EQ`.
@@ -72,7 +72,7 @@ Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 | C2 | Type inference & data quality v2 | M | ✅ Done |
 | C3 | Formula engine v2 (incl. cached-value fallback) | L | 🔨 Core done (AST, structured refs, dynamic arrays basic) |
 | C4 | Formats, performance & async processing | L | 🔨 Formats + CSV + async jobs done; streaming next |
-| C5 | Relationships & data modelling | M | 🔨 Scoring + dropdown-source suggestions done |
+| C5 | Relationships & data modelling | M | ✅ Done (scoring, splits, composite keys, golden P/R) |
 | C6 | Diagnostics & trust UX in Review | M | ✅ Done (per-cell mismatch highlighting + static choice) |
 | C7 | Hardening & release quality | M | 🔨 Upload guards + fuzz/CI done; migrations next |
 
@@ -254,8 +254,13 @@ no corpus file times out. **Depends on:** C0 timings. **Blocks:** P3 automations
 **Status:** Scoring v1 delivered — every suggestion carries a `score`
 (formula-key 0.95, name-match 0.9, value-overlap scaled, dropdown-source
 coverage), shown as “% match” in Review; dropdown values found in another
-table's column now suggest a link. Remaining: sheet-splitting proposals,
-composite keys, golden relationship precision/recall set.
+table's column now suggest a link. Also delivered: deterministic
+sheet-splitting proposals (functional-dependency entity extraction,
+user-confirmed in Review with deduplication + FK link), composite-key
+candidates, and a golden relationship set in `corpus/annotations.json`
+scored by the benchmark (precision/recall; dropdown-source links now only
+target PK/unique columns, eliminating peer-table false positives).
+Samples' links are asserted in unit tests. **C5 complete.**
 
 Tasks:
 - Excel **Tables (ListObjects)** as authoritative boundaries when present

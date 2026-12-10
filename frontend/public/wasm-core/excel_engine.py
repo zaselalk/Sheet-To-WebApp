@@ -1631,15 +1631,22 @@ def suggest_relationships(sheets: list[dict[str, Any]]) -> list[dict[str, Any]]:
                             add(sh["table_name"], cname, t["table"], t["pk"],
                                 "Values match the target key", score=0.5 + 0.5 * overlap)
             # dropdown-source inference: enum values found in another table's
-            # column suggest a link (the enum stays usable as a static list)
+            # KEY column suggest a link (the enum stays usable as a static
+            # list). Target must be the other table's PK or a fully-unique
+            # column — peer fact tables sharing the same people dropdown
+            # (projects.Owner vs tasks.Owner) are not FKs to each other.
             if col.get("type") == "enum" and col.get("dropdown_values"):
                 enum_vals = {str(v) for v in col["dropdown_values"]}
                 for other in sheets:
                     if other["table_name"] == sh["table_name"] or not other["suggested_include"]:
                         continue
                     for oc in other["columns"]:
-                        oval = {str(r.get(oc["name"])) for r in other["rows"] if r.get(oc["name"]) is not None}
-                        if not oval:
+                        oval_list = [r.get(oc["name"]) for r in other["rows"] if r.get(oc["name"]) is not None]
+                        if not oval_list:
+                            continue
+                        oval = {str(v) for v in oval_list}
+                        key_like = bool(oc.get("is_pk")) or len(oval) == len(oval_list)
+                        if not key_like:
                             continue
                         coverage = len(enum_vals & oval) / len(enum_vals)
                         if coverage >= 0.8:
