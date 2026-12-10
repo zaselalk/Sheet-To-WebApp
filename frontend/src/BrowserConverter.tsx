@@ -4,7 +4,7 @@ type SheetResult = {
   sheet_name: string; table_name: string; header_row: number; row_count: number;
   classification?: string; segment_index?: number; range?: string | null;
   chart_count: number; suggested_include: boolean; is_lookup_source?: boolean;
-  columns: { name: string; label: string; type: string; is_pk?: boolean; is_calculated?: boolean; hidden?: boolean; formula?: string | null; formula_status?: string | null; dropdown_values?: string[] }[];
+  columns: { name: string; label: string; type: string; is_pk?: boolean; is_calculated?: boolean; hidden?: boolean; formula?: string | null; formula_status?: string | null; confidence?: number; dropdown_values?: string[] }[];
   preview_rows: Record<string, unknown>[];
 };
 type ConvertResult = {
@@ -321,7 +321,7 @@ export default function BrowserConverter() {
                         <tr key={c.name}>
                           <td>{c.is_pk ? '🔑' : ''}</td>
                           <td className="mono">{c.name}{c.hidden ? <span className="meta"> · hidden</span> : null}</td>
-                          <td>{c.type}</td>
+                          <td>{c.type}{typeof c.confidence === 'number' ? <span className="meta"> · {Math.round(c.confidence * 100)}%</span> : null}</td>
                           <td>{c.type === 'enum' ? (c.dropdown_values || []).join(', ') : '—'}</td>
                           <td>{c.is_calculated ? <><code className="formula">{c.formula}</code>{formulaStatusText(c.formula_status) && <div className="meta">{formulaStatusText(c.formula_status)}</div>}</> : '—'}</td>
                         </tr>

@@ -56,7 +56,7 @@ Three ways to run a converted system:
 | Golden sheet-inclusion accuracy | 5/5 |
 | Formula agreement vs Excel cached values | **69.1%** of scorable sampled cells (7,401/10,713; 0 empty-where-Excel-has-a-value after C3.0 fallback) |
 | Slowest files | 20 MB sales file ≈ 129 s · flood archive ≈ 96 s · 263k-row ERP export ≈ 68 s |
-| Tests | 23 passing (unit + API + exporter + WASM-sync guard) |
+| Tests | 35 passing (unit + API + exporter + WASM-sync guard) |
 
 Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 `RAND` (volatile/simulation), `NORM.INV`/`LOG`, `OFFSET`, `RANK.EQ`.
@@ -69,7 +69,7 @@ Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 |---|---|---|---|
 | C0 | Benchmark corpus & harness | M | ✅ Done |
 | C1 | Sheet segmentation & understanding | L | 🔨 In progress (slices 1–3 done) |
-| C2 | Type inference & data quality v2 | M | ⬜ Next |
+| C2 | Type inference & data quality v2 | M | ✅ Done |
 | C3 | Formula engine v2 (incl. cached-value fallback) | L | ⬜ Next |
 | C4 | Formats, performance & async processing | L | ⬜ Planned |
 | C5 | Relationships & data modelling | M | ⬜ Planned |
@@ -147,6 +147,12 @@ no header-accuracy regression; synthetic edge-case suite green.
 
 ### C2 — Type inference & data quality v2
 **Goal:** infer types the way Excel displays them, and say how sure we are.
+
+**Status:** Delivered — number-format signals (date-majority detection),
+locale number parsing/normalisation (`1.234,56`, currency, `%`, accounting
+parentheses), boolean-string inference, leading-zero preservation, and
+per-column `confidence` + `warning` shown in Review and the browser
+converter. Benchmark: zero formula-agreement regression (69.1% held).
 
 Tasks:
 - Use **cell number formats** (date/currency/percent/accounting) as a

@@ -248,11 +248,111 @@ def _classify_sheet(sheet_name: str, columns: list[dict], rows: list[dict],
     return "data"
 
 
+def _parse_locale_number(v):
+    """Parse a number written in common locale formats, or return None.
+
+    Handles thousand separators (US `1,234.56` and EU `1.234,56`), decimal
+    commas (`1,5`), currency symbols/codes, accounting parentheses for
+    negatives, and trailing `%` (returned scaled to a fraction).
+    """
+    if isinstance(v, bool) or v is None:
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    if not isinstance(v, str):
+        return None
+    s = v.strip().replace("\u00a0", "").replace(" ", "")
+    if not s:
+        return None
+    negative = False
+    if s.startswith("(") and s.endswith(")"):
+        negative = True
+        s = s[1:-1]
+    percent = s.endswith("%")
+    if percent:
+        s = s[:-1]
+    s = re.sub(r"^(?:usd|eur|gbp|[$€£¥])+", "", s, flags=re.IGNORECASE)
+    s = re.sub(r"(?:usd|eur|gbp|[$€£¥])+$", "", s, flags=re.IGNORECASE)
+    if "," in s and "." in s:
+        if s.rfind(",") > s.rfind("."):
+            s = s.replace(".", "").replace(",", ".")
+        else:
+            s = s.replace(",", "")
+    elif "," in s:
+        parts = s.split(",")
+        if len(parts) == 2 and len(parts[1]) != 3:
+            s = s.replace(",", ".")
+        else:
+            s = s.replace(",", "")
+    try:
+        out = float(s)
+    except ValueError:
+        return None
+    if negative:
+        out = -abs(out)
+    return out / 100 if percent else out
+
+
+def _format_kind(fmt) -> str:
+    """Classify an Excel number_format: date | percent | currency | number | general."""
+    if not fmt or fmt == "General":
+        return "general"
+    f = str(fmt).lower()
+    if any(tok in f for tok in ("yyyy", "yy", "dd", "hh")) or ("mm" in f and ("yy" in f or "dd" in f)):
+        return "date"
+    if "%" in f:
+        return "percent"
+    if any(sym in f for sym in ("$", "€", "£", "¥")) or "accounting" in f or "currency" in f:
+        return "currency"
+    if any(ch in f for ch in "0#"):
+        return "number"
+    return "general"
+
+
+def _is_date_like(v) -> bool:
+    if isinstance(v, (datetime, date)):
+        return True
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return 20000 < v < 80000
+    if isinstance(v, str):
+        s = v.strip()
+        return bool(DATE_STR_RE.match(s) or DMY_RE.match(s))
+    return False
+
+
+_BOOL_STRINGS = {"true", "false", "yes", "no", "y", "n"}
+
+
+def _column_confidence(ctype: str, vals: list, dropdown_values=None) -> float:
+    """Share of non-empty values consistent with the inferred type (0..1)."""
+    nn = [v for v in vals if v is not None and v != ""]
+    if not nn:
+        return 0.0
+    if ctype == "enum":
+        allowed = {str(x) for x in (dropdown_values or [])}
+        if not allowed:
+            return 0.0
+        return round(sum(1 for v in nn if str(v) in allowed) / len(nn), 2)
+    if ctype == "boolean":
+        ok = sum(1 for v in nn if isinstance(v, bool)
+                 or (isinstance(v, str) and v.strip().lower() in _BOOL_STRINGS))
+    elif ctype == "integer":
+        ok = sum(1 for v in nn if (p := _parse_locale_number(v)) is not None and float(p).is_integer())
+    elif ctype == "number":
+        ok = sum(1 for v in nn if _parse_locale_number(v) is not None)
+    elif ctype == "date":
+        ok = sum(1 for v in nn if _is_date_like(v))
+    else:  # text: share that are actually strings
+        ok = sum(1 for v in nn if isinstance(v, str))
+    return round(ok / len(nn), 2)
+
+
 def _infer_type(values: list[Any]) -> str:
     vals = [v for v in values if v is not None and v != ""]
     if not vals:
         return "text"
-    if all(isinstance(v, bool) for v in vals):
+    if all(isinstance(v, bool)
+           or (isinstance(v, str) and v.strip().lower() in _BOOL_STRINGS) for v in vals):
         return "boolean"
     if all(isinstance(v, int) and not isinstance(v, bool) for v in vals):
         return "integer"
@@ -260,21 +360,15 @@ def _infer_type(values: list[Any]) -> str:
         return "number"
     if all(isinstance(v, str) and (DATE_STR_RE.match(v.strip()) or DMY_RE.match(v.strip())) for v in vals):
         return "date"
-    # numeric strings (messy sheet: salary stored as text)
+    # numeric strings in any common locale format (messy sheet: salary as text)
     def _is_num(v):
-        if isinstance(v, (int, float)) and not isinstance(v, bool):
-            return True
-        if isinstance(v, str):
-            try:
-                float(v.replace(",", ""))
-                return True
-            except ValueError:
-                return False
-        return False
+        return _parse_locale_number(v) is not None
 
     if vals and all(_is_num(v) for v in vals):
-        return "number" if any(isinstance(v, float) or (isinstance(v, str) and "." in v)
-                                for v in vals) else "integer"
+        def _non_integral(v):
+            p = _parse_locale_number(v)
+            return p is not None and not float(p).is_integer()
+        return "number" if any(_non_integral(v) for v in vals) else "integer"
     return "text"
 
 
@@ -538,13 +632,15 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
         # Pre-scan every non-blank row once; blocks then share these entries.
         entries_by_row: dict[int, dict[str, Any]] = {}
         for r in range(1, (ws.max_row or 0) + 1):
-            values = [ws.cell(row=r, column=c).value for c in range(1, n_cols + 1)]
+            cells = [ws.cell(row=r, column=c) for c in range(1, n_cols + 1)]
+            values = [c.value for c in cells]
             if all(v is None or (isinstance(v, str) and v.strip() == "") for v in values):
                 continue
             entries_by_row[r] = {
                 "excel_row": r,
                 "by_letter": {get_column_letter(i + 1): v for i, v in enumerate(values)},
                 "values": values,
+                "formats": [c.number_format for c in cells],
                 "formulas": [_is_formula(v) for v in values],
             }
             if any(entries_by_row[r]["formulas"]):
@@ -653,6 +749,7 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
         headers = [rs["headers_all"][i] for i in keep]
         letters = [get_column_letter(i + 1) for i in keep]
         rows: list[dict[str, Any]] = []
+        formats_rows: list[list] = []
         col_formula: dict[int, tuple[str, int]] = {}  # keep_idx pos -> (formula, base_row)
         col_fallback: dict[int, int] = {}
         col_unsupported: dict[int, int] = {}
@@ -687,6 +784,7 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                 else:
                     row[headers[pos]] = _norm_value(raw)
             rows.append(row)
+            formats_rows.append([rw["formats"][ci] if "formats" in rw else None for ci in keep])
 
         # Classification (provisional columns) + transposed-form conversion:
         # label/value sheets become a one-row table whose columns are the
@@ -716,10 +814,15 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
             is_formula_col = pos in col_formula
             formula_text, base_row = col_formula.get(pos, (None, None))
             ctype = _infer_type(vals)
-            # Mixed date representations in a date-named column (real files do
-            # this): Excel serial ints + ISO strings + DD-MM-YYYY text.
+            fmt_kinds = ([_format_kind(formats_rows[ri][pos]) for ri in range(len(rows))]
+                         if not converted_form and len(formats_rows) == len(rows) else [])
+            _nn_idx = [i for i, v in enumerate(vals) if v is not None and v != ""]
+            date_share = (sum(1 for i in _nn_idx if i < len(fmt_kinds) and fmt_kinds[i] == "date")
+                          / len(_nn_idx)) if _nn_idx else 0.0
+            # Mixed date representations in a date-named (or date-formatted) column:
+            # Excel serial ints + ISO strings + DD-MM-YYYY text.
             # Normalise every value to ISO when the whole column converts.
-            if not dropdown and "date" in headers[pos].lower():
+            if not dropdown and ("date" in headers[pos].lower() or date_share >= 0.8):
                 nn = [v for v in vals if v is not None]
                 dash_fmt = "%d-%m-%Y"
                 for v in nn:
@@ -746,6 +849,17 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                         if r.get(headers[pos]) is not None:
                             r[headers[pos]] = _to_iso(r[headers[pos]])
                     ctype = "date"
+            if not dropdown and ctype in ("integer", "number"):
+                # Normalise locale-formatted numeric strings to real numbers
+                # (leading-zero codes like "00123" are left untouched).
+                for r in rows:
+                    v = r.get(headers[pos])
+                    if isinstance(v, str) and not re.fullmatch(r"-?0\d+", v.strip()):
+                        parsed = _parse_locale_number(v)
+                        if parsed is not None:
+                            r[headers[pos]] = (int(parsed) if ctype == "integer"
+                                                and float(parsed).is_integer() else parsed)
+                vals = [r[headers[pos]] for r in rows]
             if dropdown:
                 ctype = "enum"
             if is_formula_col:
@@ -753,6 +867,9 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                                   else "cached_fallback" if col_fallback.get(pos) else "evaluated")
             else:
                 formula_status = None
+            confidence = _column_confidence(ctype, vals, dropdown)
+            warning = (f"Only {round(confidence * 100)}% of values look like {ctype} — mixed data"
+                       if rows and confidence < 0.8 else None)
             columns.append({
                 "name": headers[pos],
                 "label": headers[pos],
@@ -765,6 +882,8 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                 "formula_base_row": base_row,
                 "formula_status": formula_status,
                 "fallback_cells": int(col_fallback.get(pos, 0)),
+                "confidence": confidence,
+                "warning": warning,
                 "is_pk": False,
             })
         # PK suggestion: *_id / id column that is unique & non-null, else first unique col
@@ -843,10 +962,13 @@ def _parse_csv(data: bytes, filename: str, macros: list[str]) -> dict[str, Any]:
         is_pk = False
         if not pk_done and h.strip().lower().endswith("_id") and len(set(map(str, vals))) == len(vals) and vals:
             is_pk = pk_done = True
-        columns.append({"name": h, "label": h, "type": _infer_type(vals), "letter": "",
+        csv_type = _infer_type(vals)
+        columns.append({"name": h, "label": h, "type": csv_type, "letter": "",
                         "dropdown_values": [], "is_calculated": False,
                         "formula": None, "formula_base_row": None,
-                        "formula_status": None, "fallback_cells": 0, "is_pk": is_pk})
+                        "formula_status": None, "fallback_cells": 0,
+                        "confidence": _column_confidence(csv_type, vals), "warning": None,
+                        "is_pk": is_pk})
     sheet = {"sheet_name": "Sheet1", "table_name": "sheet1", "header_row": 1,
              "segment_index": 1, "range": None, "classification": "data",
              "columns": columns, "rows": rows, "row_count": len(rows),

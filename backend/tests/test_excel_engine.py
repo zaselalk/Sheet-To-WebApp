@@ -366,3 +366,53 @@ def test_cached_value_fallback_and_unsupported_status():
     assert [r["val"] for r in sheet["rows"]] == [42, None, 6]
     assert col["fallback_cells"] == 1
     assert col["formula_status"] == "unsupported"  # one cell still unresolvable
+
+
+def test_number_format_date_signal():
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["When", "Amount"])
+    ws.append([41652, 10])
+    ws.append([41653, 20])
+    ws["A2"].number_format = "yyyy-mm-dd"
+    ws["A3"].number_format = "yyyy-mm-dd"
+    parsed = _parse_wb(wb)
+    sheet = parsed["sheets"][0]
+    col = next(c for c in sheet["columns"] if c["name"] == "When")
+    assert col["type"] == "date"
+    assert sheet["rows"][0]["When"] == "2014-01-13"
+
+
+def test_locale_numbers_and_percent_text():
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["Amount"])
+    ws.append(["1.234,56"])
+    ws.append(["2.500,00"])
+    ws.append(["750"])
+    ws.append(["12%"])
+    parsed = _parse_wb(wb)
+    sheet = parsed["sheets"][0]
+    col = sheet["columns"][0]
+    assert col["type"] == "number"
+    assert [r["Amount"] for r in sheet["rows"]] == [1234.56, 2500.0, 750.0, 0.12]
+
+
+def test_boolean_strings_and_confidence_warning():
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["id", "active", "score"])
+    ws.append([1, "Yes", 10])
+    ws.append([2, "No", 20])
+    ws.append([3, "Yes", "abc"])
+    ws.append([4, "No", 30])
+    parsed = _parse_wb(wb)
+    sheet = parsed["sheets"][0]
+    cols = {c["name"]: c for c in sheet["columns"]}
+    assert cols["active"]["type"] == "boolean"
+    assert cols["active"]["confidence"] == 1.0
+    assert cols["score"]["confidence"] <= 0.3
+    assert cols["score"]["warning"]

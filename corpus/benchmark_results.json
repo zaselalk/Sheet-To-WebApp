@@ -3,7 +3,7 @@
     {
       "file": "01_adventureworks_sales.xlsx",
       "format": "xlsx",
-      "seconds": 37.0,
+      "seconds": 45.9,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -159,7 +159,7 @@
     {
       "file": "02_auto_supply_chain_data.xlsx",
       "format": "xlsx",
-      "seconds": 0.08,
+      "seconds": 0.1,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -366,7 +366,7 @@
     {
       "file": "03_catalog_marketing.xlsx",
       "format": "xlsx",
-      "seconds": 0.21,
+      "seconds": 0.18,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -408,7 +408,7 @@
     {
       "file": "04_coupon_effectiveness.xlsx",
       "format": "xlsx",
-      "seconds": 0.01,
+      "seconds": 0.04,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -428,7 +428,7 @@
           "enum_columns": 0,
           "types": {
             "integer": 1,
-            "text": 2
+            "boolean": 2
           }
         }
       ],
@@ -489,13 +489,13 @@
       "format": "xls",
       "status": "error",
       "error": "BadZipFile: File is not a zip file",
-      "seconds": 0.02,
+      "seconds": 0.0,
       "expected_unsupported": true
     },
     {
       "file": "07_flooddatamasterlistrev.xlsx",
       "format": "xlsx",
-      "seconds": 50.29,
+      "seconds": 50.17,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -652,7 +652,7 @@
     {
       "file": "09_inventory_data.xlsx",
       "format": "xlsx",
-      "seconds": 1.86,
+      "seconds": 1.95,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -713,7 +713,7 @@
     {
       "file": "10_loan_classification.xlsx",
       "format": "xlsx",
-      "seconds": 0.12,
+      "seconds": 0.06,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -732,7 +732,8 @@
           "unsupported_columns": 0,
           "enum_columns": 0,
           "types": {
-            "text": 7,
+            "text": 4,
+            "boolean": 3,
             "integer": 5,
             "number": 1
           }
@@ -754,7 +755,7 @@
     {
       "file": "11_overhead_costs.xlsx",
       "format": "xlsx",
-      "seconds": 0.02,
+      "seconds": 0.01,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -793,7 +794,7 @@
     {
       "file": "12_procurement_analysis_sample.xlsx",
       "format": "xlsx",
-      "seconds": 0.13,
+      "seconds": 0.15,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1002,7 +1003,7 @@
     {
       "file": "14_reliance_ns.xlsx",
       "format": "xlsx",
-      "seconds": 0.06,
+      "seconds": 0.08,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1044,7 +1045,7 @@
     {
       "file": "15_refunds.xlsx",
       "format": "xlsx",
-      "seconds": 0.04,
+      "seconds": 0.03,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1083,7 +1084,7 @@
     {
       "file": "16_sales_and_marketing_sample.xlsx",
       "format": "xlsx",
-      "seconds": 0.5,
+      "seconds": 0.49,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1295,7 +1296,7 @@
     {
       "file": "18_smoking_drinking.xlsx",
       "format": "xlsx",
-      "seconds": 0.5,
+      "seconds": 0.63,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1335,7 +1336,7 @@
     {
       "file": "19_supermarkettransactions.xlsx",
       "format": "xlsx",
-      "seconds": 2.7,
+      "seconds": 2.93,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1356,7 +1357,8 @@
           "types": {
             "integer": 4,
             "date": 1,
-            "text": 10,
+            "text": 9,
+            "boolean": 1,
             "number": 1
           }
         }
@@ -1377,7 +1379,7 @@
     {
       "file": "20_supplier_quality_analysis_sample.xlsx",
       "format": "xlsx",
-      "seconds": 0.21,
+      "seconds": 0.22,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1489,7 +1491,7 @@
     {
       "file": "21_supply_chain_logisitcs_problem.xlsx",
       "format": "xlsx",
-      "seconds": 1.85,
+      "seconds": 1.97,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1702,7 +1704,7 @@
     {
       "file": "23_world_bank_co2.xlsx",
       "format": "xlsx",
-      "seconds": 7.65,
+      "seconds": 9.47,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1893,7 +1895,7 @@
     {
       "file": "24_baseball_salaries_2011.xlsx",
       "format": "xlsx",
-      "seconds": 0.06,
+      "seconds": 0.08,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1933,7 +1935,7 @@
     {
       "file": "25_beverage_sales.xlsx",
       "format": "xlsx",
-      "seconds": 0.03,
+      "seconds": 0.02,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2069,7 +2071,7 @@
     {
       "file": "27_cell_phone_survey.xlsx",
       "format": "xlsx",
-      "seconds": 0.09,
+      "seconds": 0.08,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2185,7 +2187,7 @@
     {
       "file": "28_census_education_data.xlsx",
       "format": "xlsx",
-      "seconds": 0.01,
+      "seconds": 0.02,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2225,7 +2227,7 @@
     {
       "file": "29_china_trade_data.xlsx",
       "format": "xlsx",
-      "seconds": 0.02,
+      "seconds": 0.0,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2264,7 +2266,7 @@
     {
       "file": "30_colleges_and_universities.xlsx",
       "format": "xlsx",
-      "seconds": 0.16,
+      "seconds": 0.2,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2344,7 +2346,7 @@
     {
       "file": "31_computer_repair_times.xlsx",
       "format": "xlsx",
-      "seconds": 0.19,
+      "seconds": 0.18,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2459,7 +2461,7 @@
     {
       "file": "32_credit_risk_data_660_week_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.3,
+      "seconds": 0.32,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2538,7 +2540,7 @@
     {
       "file": "33_eeo_employment_report.xlsx",
       "format": "xlsx",
-      "seconds": 0.18,
+      "seconds": 0.01,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2618,7 +2620,7 @@
     {
       "file": "35_firm_data_660_week_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.04,
+      "seconds": 0.03,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2717,7 +2719,7 @@
     {
       "file": "36_gasoline_prices.xlsx",
       "format": "xlsx",
-      "seconds": 0.77,
+      "seconds": 0.82,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3032,7 +3034,7 @@
     {
       "file": "39_outsourcing_decision_model_monte_carlo_simulation.xlsx",
       "format": "xlsx",
-      "seconds": 0.13,
+      "seconds": 0.15,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3211,7 +3213,7 @@
     {
       "file": "41_purchase_orders.xlsx",
       "format": "xlsx",
-      "seconds": 0.28,
+      "seconds": 0.34,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3424,7 +3426,7 @@
     {
       "file": "42_sales_transactions.xlsx",
       "format": "xlsx",
-      "seconds": 0.33,
+      "seconds": 0.35,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3503,7 +3505,7 @@
     {
       "file": "43_sklenka_skis_linear_optimization.xlsx",
       "format": "xlsx",
-      "seconds": 0.05,
+      "seconds": 0.03,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3560,7 +3562,7 @@
     {
       "file": "44_store_and_regional_sales_database_660_week_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.1,
+      "seconds": 0.09,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3620,7 +3622,7 @@
     {
       "file": "45_tablet_computer_sales.xlsx",
       "format": "xlsx",
-      "seconds": 0.05,
+      "seconds": 0.03,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3661,7 +3663,7 @@
     {
       "file": "46_freshman_college_data.xlsx",
       "format": "xlsx",
-      "seconds": 0.1,
+      "seconds": 0.07,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3721,7 +3723,7 @@
     {
       "file": "47_codense_employee_sheet.xlsx",
       "format": "xlsx",
-      "seconds": 0.19,
+      "seconds": 0.2,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3822,7 +3824,7 @@
     {
       "file": "49_codense_product_sheet_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.01,
+      "seconds": 0.0,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3862,7 +3864,7 @@
     {
       "file": "50_codense_product_sheet_3.xlsx",
       "format": "xlsx",
-      "seconds": 0.02,
+      "seconds": 0.01,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3982,7 +3984,7 @@
     {
       "file": "53_codense_sales_sheet_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.22,
+      "seconds": 0.23,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4024,7 +4026,7 @@
     {
       "file": "54_assignment_10.xlsx",
       "format": "xlsx",
-      "seconds": 0.05,
+      "seconds": 0.03,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4065,7 +4067,7 @@
     {
       "file": "55_assignment_13.xlsx",
       "format": "xlsx",
-      "seconds": 0.07,
+      "seconds": 0.05,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4104,7 +4106,7 @@
     {
       "file": "56_assignment_14_1.xlsx",
       "format": "xlsx",
-      "seconds": 0.02,
+      "seconds": 0.03,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4145,7 +4147,7 @@
     {
       "file": "57_assignment_16_17.xlsx",
       "format": "xlsx",
-      "seconds": 0.28,
+      "seconds": 0.25,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4298,7 +4300,7 @@
     {
       "file": "58_assignment_12.xlsx",
       "format": "xlsx",
-      "seconds": 0.02,
+      "seconds": 0.03,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4500,7 +4502,7 @@
     {
       "file": "61_nvidia_dcf.xlsx",
       "format": "xlsx",
-      "seconds": 0.71,
+      "seconds": 0.77,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4785,7 +4787,7 @@
       "format": "xlsb",
       "status": "error",
       "error": "OSError: File contains no valid workbook part",
-      "seconds": 0.01,
+      "seconds": 0.0,
       "expected_unsupported": true
     },
     {
@@ -4799,7 +4801,7 @@
     {
       "file": "64_01_sample_sales_data.xlsx",
       "format": "xlsx",
-      "seconds": 0.03,
+      "seconds": 0.05,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4840,7 +4842,7 @@
     {
       "file": "65_02_sales_data_laura.xlsx",
       "format": "xlsx",
-      "seconds": 60.86,
+      "seconds": 59.97,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4882,7 +4884,7 @@
     {
       "file": "66_10_project_tracker_template.xlsx",
       "format": "xlsx",
-      "seconds": 0.3,
+      "seconds": 0.27,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -5001,7 +5003,7 @@
     {
       "file": "67_11_sales_data_dashboard.xlsx",
       "format": "xlsx",
-      "seconds": 32.57,
+      "seconds": 32.98,
       "status": "ok",
       "macro_detected": false,
       "sheets": [

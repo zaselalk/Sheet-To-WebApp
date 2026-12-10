@@ -6,6 +6,7 @@ type Column = {
   dropdown_values?: string[]; is_calculated?: boolean; formula?: string | null;
   formula_base_row?: number | null; is_pk?: boolean; hidden?: boolean;
   formula_status?: string | null; fallback_cells?: number;
+  confidence?: number; warning?: string | null;
 };
 type TableDef = {
   sheet_name: string; table_name: string; columns: Column[];
@@ -419,6 +420,9 @@ function Review({ draft, onCancel, onCreated, setError }: {
                         <select className="input" value={c.type} onChange={(e) => setType(ci, e.target.value)}>
                           {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                         </select>
+                        {typeof c.confidence === 'number' && (
+                          <div className="meta" title={c.warning || undefined}>{Math.round(c.confidence * 100)}% match{c.warning ? ' · mixed data?' : ''}</div>
+                        )}
                       </td>
                       <td>
                         {c.type === 'enum'
