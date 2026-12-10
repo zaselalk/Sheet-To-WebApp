@@ -149,6 +149,40 @@ def test_countifs():
     assert fx.evaluate('=COUNTIFS($D$2:$D$5,"Paid",$E$2:$E$5,"Web")', ctx) == 2
 
 
+def test_text_date_math_functions():
+    ctx = _ctx({"A": "Hello World", "B": "2026-01-31"})
+    assert fx.evaluate("=LEFT(A2,5)", ctx) == "Hello"
+    assert fx.evaluate("=RIGHT(A2,5)", ctx) == "World"
+    assert fx.evaluate("=MID(A2,7,5)", ctx) == "World"
+    assert fx.evaluate("=LEN(A2)", ctx) == 11
+    assert fx.evaluate("=UPPER(A2)", ctx) == "HELLO WORLD"
+    assert fx.evaluate("=EDATE(B2,1)", ctx) == "2026-02-28"
+    assert fx.evaluate("=EOMONTH(B2,0)", ctx) == "2026-01-31"
+    assert fx.evaluate('=NETWORKDAYS("2026-01-05","2026-01-09")', ctx) == 5
+    assert fx.evaluate("=ROUNDUP(1.21,1)", ctx) == 1.3
+    assert fx.evaluate("=ROUNDDOWN(1.29,1)", ctx) == 1.2
+    assert fx.evaluate("=MOD(7,3)", ctx) == 1
+    assert abs(fx.evaluate("=LOG(1000)", ctx) - 3.0) < 1e-9
+    assert abs(fx.evaluate("=NORM.S.INV(0.975)", ctx) - 1.96) < 0.01
+
+
+def test_sumproduct_textjoin_rank_and_conditional_aggs():
+    rows = [
+        {"by_letter": {"A": "x", "B": 2, "C": 10}, "excel_row": 2, "formulas_by_letter": {}},
+        {"by_letter": {"A": "y", "B": 3, "C": 20}, "excel_row": 3, "formulas_by_letter": {}},
+        {"by_letter": {"A": "x", "B": 4, "C": 30}, "excel_row": 4, "formulas_by_letter": {}},
+    ]
+    ctx = _ctx({}, tables={"T": rows})
+    assert fx.evaluate("=SUMPRODUCT(B2:B4,C2:C4)", ctx) == 2 * 10 + 3 * 20 + 4 * 30
+    assert fx.evaluate('=TEXTJOIN(", ",TRUE,A2:A4)', ctx) == "x, y, x"
+    assert fx.evaluate("=RANK.EQ(20,C2:C4)", ctx) == 2
+    assert fx.evaluate('=AVERAGEIF(A2:A4,"x",C2:C4)', ctx) == 20
+    assert fx.evaluate('=MAXIFS(C2:C4,A2:A4,"x")', ctx) == 30
+    assert fx.evaluate("=LARGE(C2:C4,2)", ctx) == 20
+    assert fx.evaluate("=PERCENTILE.INC(C2:C4,0.5)", ctx) == 20
+    assert fx.evaluate("=VAR.S(C2:C4)", ctx) == 100
+
+
 def test_serial_date_column_conversion():
     import io as _io
     from openpyxl import Workbook as _WB

@@ -21,7 +21,10 @@ the relevant table. Ranges resolve against all rows of the table.
 """
 from __future__ import annotations
 
+import calendar
+import math
 import re
+import statistics
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -32,7 +35,7 @@ RANGE_RE = re.compile(
     r"(\$?[A-Za-z]{1,3}\$?\d*):(\$?[A-Za-z]{1,3}\$?\d*)"
 )
 FUNC_RANGE_RE = re.compile(
-    r"\b(SUM|AVERAGE|MIN|MAX|COUNT|STDEV\.S|STDEV|STDEVA)\s*\(([^()]*)\)", re.IGNORECASE
+    r"\b(SUM|AVERAGE|MIN|MAX|COUNT|STDEV\.S|STDEV\.P|STDEVP|STDEV|STDEVA|MEDIAN|LARGE|SMALL|PERCENTILE\.INC|PERCENTILE|VAR\.S|VAR\.P|VARP|VAR)\s*\(([^()]*)\)", re.IGNORECASE
 )
 
 
@@ -104,6 +107,77 @@ def _text_format(v, pattern):
     return str(v)
 
 
+def _excel_str(v) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        return "TRUE" if v else "FALSE"
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v)
+
+
+def _shift_months(d: date, months: int) -> date:
+    total = (d.year * 12 + (d.month - 1)) + int(months)
+    year, month0 = divmod(total, 12)
+    month = month0 + 1
+    day = min(d.day, calendar.monthrange(year, month)[1])
+    return date(year, month, day)
+
+
+def _edate(v, months):
+    d = _to_date(v)
+    return _shift_months(d, int(_num(months))).isoformat() if d else None
+
+
+def _eomonth(v, months):
+    d = _to_date(v)
+    if not d:
+        return None
+    shifted = _shift_months(date(d.year, d.month, 1), int(_num(months)))
+    last = calendar.monthrange(shifted.year, shifted.month)[1]
+    return date(shifted.year, shifted.month, last).isoformat()
+
+
+def _networkdays(a, b):
+    da, db = _to_date(a), _to_date(b)
+    if not da or not db:
+        return None
+    sign = 1
+    if db < da:
+        da, db = db, da
+        sign = -1
+    count = 0
+    cur = da
+    while cur <= db:
+        if cur.weekday() < 5:
+            count += 1
+        cur += timedelta(days=1)
+    return sign * count
+
+
+def _workday(start, days):
+    d = _to_date(start)
+    if not d:
+        return None
+    n = int(_num(days))
+    step = 1 if n >= 0 else -1
+    remaining = abs(n)
+    cur = d
+    while remaining:
+        cur += timedelta(days=step)
+        if cur.weekday() < 5:
+            remaining -= 1
+    return cur.isoformat()
+
+
+def _log_excel(x, base=10):
+    try:
+        return math.log(_num(x), _num(base))
+    except (ValueError, ZeroDivisionError):
+        return None
+
+
 HELPERS = {
     "__builtins__": {},
     "_if": _if, "_and": _and, "_or": _or, "NOT": lambda x: not x,
@@ -117,6 +191,36 @@ HELPERS = {
     "MAX": lambda *a: max((_num(x) for x in a), default=0),
     "N": _num,
     "STANDARDIZE": lambda x, mean, sd: ((_num(x) - _num(mean)) / _num(sd) if _num(sd) else None),
+    # text functions
+    "LEFT": lambda s, n=1: _excel_str(s)[:int(_num(n))],
+    "RIGHT": lambda s, n=1: (_excel_str(s)[-int(_num(n)):] if int(_num(n)) > 0 else ""),
+    "MID": lambda s, start, n: _excel_str(s)[max(0, int(_num(start)) - 1): max(0, int(_num(start)) - 1) + int(_num(n))],
+    "LEN": lambda s: len(_excel_str(s)),
+    "UPPER": lambda s: _excel_str(s).upper(),
+    "LOWER": lambda s: _excel_str(s).lower(),
+    "TRIM": lambda s: re.sub(r"\s+", " ", _excel_str(s)).strip(),
+    "CONCAT": lambda *a: "".join(_excel_str(x) for x in a),
+    "CONCATENATE": lambda *a: "".join(_excel_str(x) for x in a),
+    # date functions
+    "EDATE": _edate,
+    "EOMONTH": _eomonth,
+    "NETWORKDAYS": lambda a, b, *rest: _networkdays(a, b),
+    "WORKDAY": _workday,
+    "TODAY": lambda: date.today().isoformat(),
+    "NOW": lambda: datetime.now().isoformat(timespec="seconds"),
+    # math / stats scalar helpers
+    "ROUNDUP": lambda x, d=0: float(Decimal(str(_num(x))).quantize(Decimal(1).scaleb(-int(d)), rounding="ROUND_UP")),
+    "ROUNDDOWN": lambda x, d=0: float(Decimal(str(_num(x))).quantize(Decimal(1).scaleb(-int(d)), rounding="ROUND_DOWN")),
+    "INT": lambda x: math.floor(_num(x)),
+    "MOD": lambda x, y: (_num(x) - _num(y) * math.floor(_num(x) / _num(y))) if _num(y) else None,
+    "LOG": _log_excel,
+    "LN": lambda x: (math.log(_num(x)) if _num(x) > 0 else None),
+    "EXP": lambda x: math.exp(_num(x)),
+    "SQRT": lambda x: (math.sqrt(_num(x)) if _num(x) >= 0 else None),
+    "NORM.S.INV": lambda p: statistics.NormalDist().inv_cdf(_num(p)),
+    "NORM.INV": lambda x, mean, sd: _num(mean) + _num(sd) * statistics.NormalDist().inv_cdf(_num(x)),
+    "_norm_s_inv": lambda p: statistics.NormalDist().inv_cdf(_num(p)),
+    "_norm_inv": lambda x, mean, sd: _num(mean) + _num(sd) * statistics.NormalDist().inv_cdf(_num(x)),
 }
 
 
@@ -482,8 +586,66 @@ def evaluate(formula: str, ctx: dict, _depth: int = 0) -> Any:
                 val = evaluate(eargs[1], ctx, _depth + 1)
             expr = expr[:s] + _literal(val) + expr[e:]
 
-    # COUNTIFS / SUMIFS: pairs of (range, criteria)
-    for fname in ("COUNTIFS", "SUMIFS"):
+    # TEXTJOIN(delimiter, ignore_empty, range-or-values...)
+    while True:
+        found = _find_call(expr, "TEXTJOIN")
+        if not found:
+            break
+        s, e, argstr = found
+        targs = _split_args(argstr)
+        if len(targs) < 3:
+            expr = expr[:s] + _literal("") + expr[e:]
+            continue
+        delim = _excel_str(evaluate(targs[0], ctx, _depth + 1))
+        ignore_empty = bool(evaluate(targs[1], ctx, _depth + 1))
+        joined_vals: list = []
+        for a in targs[2:]:
+            if ":" in a:
+                joined_vals.extend(_range_values(a.strip(), ctx, _depth))
+            else:
+                joined_vals.append(evaluate(a, ctx, _depth + 1))
+        texts = [_excel_str(v) for v in joined_vals
+                 if not (ignore_empty and (v is None or v == ""))]
+        expr = expr[:s] + _literal(delim.join(texts)) + expr[e:]
+
+    # SUMPRODUCT(range, range, ...) — range arguments only; anything else is
+    # left untouched so the final eval fails soft (None -> cached fallback).
+    while True:
+        found = _find_call(expr, "SUMPRODUCT")
+        if not found:
+            break
+        s, e, argstr = found
+        pargs = _split_args(argstr)
+        if len(pargs) < 2 or not all(":" in a for a in pargs):
+            break
+        lists = [_range_values(a.strip(), ctx, _depth) for a in pargs]
+        n_prod = min(len(lst) for lst in lists)
+        total_prod = sum(math.prod(_num(lst[i]) for lst in lists) for i in range(n_prod))
+        expr = expr[:s] + repr(total_prod) + expr[e:]
+
+    # RANK.EQ(x, range, [order]) / RANK(...)
+    for fname in ("RANK.EQ", "RANK"):
+        while True:
+            found = _find_call(expr, fname)
+            if not found:
+                break
+            s, e, argstr = found
+            rargs = _split_args(argstr)
+            if len(rargs) < 2:
+                expr = expr[:s] + "0" + expr[e:]
+                continue
+            x_val = _num(evaluate(rargs[0], ctx, _depth + 1))
+            range_nums = [_num(v) for v in _range_values(rargs[1].strip(), ctx, _depth)
+                          if isinstance(v, (int, float)) and not isinstance(v, bool)]
+            order = _num(evaluate(rargs[2], ctx, _depth + 1)) if len(rargs) > 2 else 0
+            if order == 1:
+                rank = 1 + sum(1 for v in range_nums if v < x_val)
+            else:
+                rank = 1 + sum(1 for v in range_nums if v > x_val)
+            expr = expr[:s] + repr(rank) + expr[e:]
+
+    # COUNTIFS / SUMIFS / AVERAGEIFS / MAXIFS / MINIFS: (range, criteria) pairs
+    for fname in ("COUNTIFS", "SUMIFS", "AVERAGEIFS", "MAXIFS", "MINIFS"):
         while True:
             found = _find_call(expr, fname)
             if not found:
@@ -491,7 +653,7 @@ def evaluate(formula: str, ctx: dict, _depth: int = 0) -> Any:
             s, e, argstr = found
             cargs = _split_args(argstr)
             pairs = []
-            start = 1 if fname == "SUMIFS" else 0
+            start = 0 if fname == "COUNTIFS" else 1
             idx = start
             ok = len(cargs) > start + 1 and (len(cargs) - start) % 2 == 0
             if ok:
@@ -507,12 +669,24 @@ def evaluate(formula: str, ctx: dict, _depth: int = 0) -> Any:
             if fname == "COUNTIFS":
                 expr = expr[:s] + repr(sum(1 for i in range(n) if _all_match(i))) + expr[e:]
             else:
-                sum_vals = _range_values(cargs[0].strip(), ctx, _depth)
-                total = sum(_num(sum_vals[i]) for i in range(min(n, len(sum_vals))) if _all_match(i))
-                expr = expr[:s] + repr(total) + expr[e:]
+                target_vals = _range_values(cargs[0].strip(), ctx, _depth)
+                matched_nums = [
+                    _num(target_vals[i]) for i in range(min(n, len(target_vals)))
+                    if _all_match(i) and isinstance(target_vals[i], (int, float))
+                    and not isinstance(target_vals[i], bool)
+                ]
+                if fname == "SUMIFS":
+                    agg_val = sum(matched_nums)
+                elif fname == "AVERAGEIFS":
+                    agg_val = (sum(matched_nums) / len(matched_nums)) if matched_nums else 0
+                elif fname == "MAXIFS":
+                    agg_val = max(matched_nums) if matched_nums else 0
+                else:  # MINIFS
+                    agg_val = min(matched_nums) if matched_nums else 0
+                expr = expr[:s] + repr(agg_val) + expr[e:]
 
-    # COUNTIF / SUMIF over ranges (criteria may be a cell ref or literal)
-    for fname in ("COUNTIF", "SUMIF"):
+    # COUNTIF / SUMIF / AVERAGEIF over ranges (criteria may be a cell ref or literal)
+    for fname in ("COUNTIF", "SUMIF", "AVERAGEIF"):
         while True:
             found = _find_call(expr, fname)
             if not found:
@@ -530,9 +704,14 @@ def evaluate(formula: str, ctx: dict, _depth: int = 0) -> Any:
             else:
                 sum_vals = (_range_values(cargs[2].strip(), ctx, _depth)
                             if len(cargs) > 2 else crit_vals)
-                total = sum(_num(sum_vals[i]) for i, v in enumerate(crit_vals)
-                            if i < len(sum_vals) and _criteria_match(v, crit))
-                expr = expr[:s] + repr(total) + expr[e:]
+                matched = [_num(sum_vals[i]) for i, v in enumerate(crit_vals)
+                           if i < len(sum_vals) and _criteria_match(v, crit)
+                           and isinstance(sum_vals[i], (int, float)) and not isinstance(sum_vals[i], bool)]
+                if fname == "AVERAGEIF":
+                    agg_val = (sum(matched) / len(matched)) if matched else 0
+                else:
+                    agg_val = sum(matched)
+                expr = expr[:s] + repr(agg_val) + expr[e:]
 
     # Aggregate functions over simple ranges: SUM(F4:F97) -> literal total.
     # (Regex match spans the whole call; nested-paren arguments are left for
@@ -542,7 +721,8 @@ def evaluate(formula: str, ctx: dict, _depth: int = 0) -> Any:
         argstr = m.group(2)
         if ":" not in argstr:
             return m.group(0)
-        vals = _values_for_col_range(argstr.strip(), ctx, _depth)
+        parts = _split_args(argstr)
+        vals = _values_for_col_range(parts[0].strip(), ctx, _depth)
         if fname == "SUM":
             return repr(sum(vals))
         if fname == "COUNT":
@@ -553,17 +733,45 @@ def evaluate(formula: str, ctx: dict, _depth: int = 0) -> Any:
             return repr(min(vals)) if vals else "0"
         if fname == "MAX":
             return repr(max(vals)) if vals else "0"
-        if fname.startswith("STDEV"):
-            if len(vals) < 2:
+        if fname in ("LARGE", "SMALL") and len(parts) > 1:
+            k = int(_num(evaluate(parts[1], ctx, _depth + 1)))
+            ordered = sorted(vals, reverse=True) if fname == "LARGE" else sorted(vals)
+            return repr(ordered[k - 1]) if 1 <= k <= len(ordered) else "0"
+        if fname.startswith("PERCENTILE") and len(parts) > 1:
+            if not vals:
                 return "0"
-            mean = sum(vals) / len(vals)
-            var = sum((v - mean) ** 2 for v in vals) / (len(vals) - 1)
-            return repr(var ** 0.5)
+            p = _num(evaluate(parts[1], ctx, _depth + 1))
+            ordered = sorted(vals)
+            rank = p * (len(ordered) - 1)
+            lo = int(math.floor(rank))
+            hi = min(lo + 1, len(ordered) - 1)
+            frac = rank - lo
+            return repr(ordered[lo] + (ordered[hi] - ordered[lo]) * frac)
+        if fname == "MEDIAN":
+            if not vals:
+                return "0"
+            ordered = sorted(vals)
+            mid = len(ordered) // 2
+            return repr(ordered[mid] if len(ordered) % 2 else (ordered[mid - 1] + ordered[mid]) / 2)
+        if fname.startswith("VAR") or fname.startswith("STDEV"):
+            if fname in ("VARP", "VAR.P", "STDEV.P", "STDEVP"):
+                if not vals:
+                    return "0"
+                mean = sum(vals) / len(vals)
+                var = sum((v - mean) ** 2 for v in vals) / len(vals)
+            else:  # sample variants: VAR.S / VAR / STDEV.S / STDEV
+                if len(vals) < 2:
+                    return "0"
+                mean = sum(vals) / len(vals)
+                var = sum((v - mean) ** 2 for v in vals) / (len(vals) - 1)
+            return repr(var ** 0.5) if fname.startswith("STDEV") else repr(var)
         return "0"
 
     expr = FUNC_RANGE_RE.sub(agg_repl, expr)
 
     # Function renames
+    expr = re.sub(r"\bNORM\.S\.INV\s*\(", "_norm_s_inv(", expr, flags=re.IGNORECASE)
+    expr = re.sub(r"\bNORM\.INV\s*\(", "_norm_inv(", expr, flags=re.IGNORECASE)
     expr = re.sub(r"\bIF\s*\(", "_if(", expr, flags=re.IGNORECASE)
     expr = re.sub(r"\bAND\s*\(", "_and(", expr, flags=re.IGNORECASE)
     expr = re.sub(r"\bOR\s*\(", "_or(", expr, flags=re.IGNORECASE)
