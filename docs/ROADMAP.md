@@ -1,6 +1,6 @@
 # Sheet To WebApp — Roadmap & Phase Plan
 
-**Status:** living document · **Last updated:** December 2026
+**Status:** living document · **Last updated:** 2026-12-10 (Track A complete)
 **Companion docs:** `README.md` (run/install), `corpus/README.md` (test corpus)
 
 This document is the single source of truth for what we build next, in what
@@ -56,11 +56,36 @@ Three ways to run a converted system:
 | Golden sheet-inclusion accuracy | 5/5 |
 | Golden relationships (precision/recall) | **100% / 100%** (4/4 on annotated files) |
 | Formula agreement vs Excel cached values | **88.7%** of scorable sampled cells (9,507/10,716; 0 empty-where-Excel-has-a-value after C3.0 fallback) |
-| Slowest files | 20 MB sales file ≈ 129 s · flood archive ≈ 96 s · 263k-row ERP export ≈ 68 s |
+| Slowest files | sales-data suite ≈70 s · sales dashboard ≈62 s · 263k-row ERP export ≈56 s standard / 34.8 s streaming |
 | Tests | 64 passing (unit + API + exporter + WASM-sync guard + fuzz + migrations) |
 
-Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
-`RAND` (volatile/simulation), `NORM.INV`/`LOG`, `OFFSET`, `RANK.EQ`.
+Remaining formula mismatches concentrate in a few workbooks (IF-heavy
+next-row chains in the flood dataset, volatile `RAND` Monte-Carlo models,
+external-workbook references). Every mismatch is flagged per column in
+Review (`cached_mismatches`, C6) — never a silent empty.
+
+### Latest progress — 2026-12-10 (Track A complete)
+
+- **C1** adjacent side-by-side segmentation (offset headers; per-block
+  titles + shorter-block signal) — no blank separator or Excel Table needed.
+- **C3** structured references (`Table[Column]`, `Table[@Column]`) and
+  dynamic arrays (`FILTER/UNIQUE/SORT/SORTBY/SEQUENCE/TAKE/DROP/TRANSPOSE`,
+  spill `A1#`, implicit intersection `@`, array constants). Residual tail:
+  `LAMBDA/MAP/TEXTSPLIT` family + volatile functions stay cached-fallback.
+- **C4** streaming large-workbook path (openpyxl read-only over
+  `EXCEL_STREAMING_THRESHOLD_MB`, default 30 MB) with warned degradations;
+  server async parse jobs route files >2 MB in the UI.
+- **C5** deterministic split proposals (user-confirmed, deduplicated),
+  composite-key candidates, golden relationship set scored in the
+  benchmark; dropdown links now target only PK/unique columns.
+- **C6** per-cell mismatch highlighting in the Review preview and a
+  per-column “keep formula / use Excel values (static)” choice.
+- **C7** converted-system DB migrations (startup ALTER + idempotent
+  stored-schema upgrades, verified on the existing local database),
+  seeded mutation fuzzing, nightly benchmark gates
+  (`tools/check_gates.py`), and `docs/RELEASE_CHECKLIST.md`.
+
+**Next:** Track B, Wave 5 — P1 daily-use views (§8).
 
 ## 4. Roadmap at a glance
 
@@ -422,23 +447,24 @@ C5 (relational model). This is the "your system, your code" export.
 
 | Wave | Content | Why first |
 |---|---|---|
-| **1 (next)** | C2 number-format signals + C6 warnings v1 (C3.0 ✅ done) | Stops silent data loss immediately; sizes the remaining work |
-| **2** | C1 segmentation (multi-table, classification basics) | Unlocks most "messy real file" failures |
-| **3** | C3 AST + top-ranked functions | Formula agreement 61% → target ≥98% |
-| **4** | C4 formats/perf/async + C5 relationships/splitting | Breadth + speed |
-| **5** | P1 views + formula trace (C6) | Daily-use polish on a stronger core |
+| **1** ✅ | C2 number-format signals + C6 warnings v1 (C3.0 cached fallback) | Stopped silent data loss; sized the remaining work |
+| **2** ✅ | C1 segmentation (multi-table, classification, adjacent blocks) | Unlocked most "messy real file" failures |
+| **3** 🔨 core done | C3 AST + function coverage + structured refs + dynamic arrays | Agreement 61.2% → 88.7%; residual tail flagged (see C3) |
+| **4** ✅ | C4 formats/perf/async/streaming + C5 relationships/splitting | Breadth + speed |
+| **5 (next)** | P1 views (formula trace ✅ already delivered in C6) | Daily-use polish on a stronger core |
 | **6** | P2 collaboration/control, P3 automation/publishing, M1–M2 production platform & open-source release | Teams & self-hosters |
 | **7** | P4 browser-local edition, M3 identity, M4 native codegen | Reach & larger deployments |
 
-Waves 1–2 are the commitment; re-plan at each wave gate with fresh
-benchmark numbers.
+Waves 1–4 are delivered (2026-12-10); re-plan at each wave gate with
+fresh benchmark numbers.
 
 ## 9. Quality gates (every phase)
 
 - `tools/benchmark.py` rerun: no metric regresses without a recorded reason
-- Golden headers stay 100%; inclusion ≥ 95% trajectory to 5/5
-- Formula agreement non-decreasing; every new empty cell categorised
-- `pytest` green (unit + API + exporter + WASM sync guard)
+- Golden headers stay 100%; inclusion 5/5; relationship precision/recall 100%
+- Formula agreement non-decreasing (floor 88% in `tools/check_gates.py`); every new empty cell categorised
+- `pytest` green (unit + API + exporter + WASM sync guard + fuzz + migrations)
+- Nightly CI benchmark gates enforced (`tools/check_gates.py` exit 0)
 - Browser prototype parity: WASM core copies byte-identical to backend core
 
 ## 10. Risks & mitigations
@@ -476,4 +502,4 @@ benchmark numbers.
 
 ---
 
-*Next step when approved: C2 number-format signals + C6 warnings v1 (Wave 1 remainder), then C3.1 AST parser — benchmarked against this baseline.*
+*Next step: Track B Wave 5 — P1 daily-use views (saved-views foundation first: per-user filters/sort/visible columns, then Kanban, Calendar, trash/restore), gated per §9. Track A (Waves 1–4) completed 2026-12-10.*
