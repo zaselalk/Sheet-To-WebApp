@@ -27,6 +27,7 @@ from .config import (APP_NAME, DATABASE_URL, INITIAL_ADMIN_EMAIL,
                      SEED_FILE, STANDALONE)
 from .excel_engine import parse_workbook, slugify
 from .exporter import export_app_zip
+from .migrations import ensure_app_columns, run_migrations
 from .models import App, AppMember, AppTable, Base, DraftParse, Record, User
 from .security import create_token, decode_token, hash_password, verify_password
 
@@ -34,6 +35,15 @@ engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False}
                        if DATABASE_URL.startswith("sqlite") else {})
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 Base.metadata.create_all(engine)
+ensure_app_columns(engine)
+try:
+    _mig_db = SessionLocal()
+    try:
+        run_migrations(_mig_db)
+    finally:
+        _mig_db.close()
+except Exception as _mig_exc:  # never block startup on a migration hiccup
+    print(f"[migrations] skipped: {_mig_exc}")
 
 
 def seed_standalone_data(db: Session, seed: dict, admin: dict,
@@ -559,7 +569,8 @@ def create_from_draft(body: dict, user: User = Depends(current_user), db: Sessio
                 col["formula_status"] = None
 
     the_app = App(owner_id=user.id, name=name, source_filename=draft.filename,
-                  macro_detected=bool(schema.get("macro_detected")))
+                  macro_detected=bool(schema.get("macro_detected")),
+                  schema_version=int(schema.get("schema_version") or 2))
     db.add(the_app)
     db.flush()
     db.add(AppMember(app_id=the_app.id, user_id=user.id, role="owner"))

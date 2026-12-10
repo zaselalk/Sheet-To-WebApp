@@ -40,6 +40,7 @@ class App(Base):
     name: Mapped[str] = mapped_column(String(255))
     source_filename: Mapped[str] = mapped_column(String(255), default="")
     macro_detected: Mapped[bool] = mapped_column(default=False)
+    schema_version: Mapped[int] = mapped_column(default=2)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
     tables: Mapped[list["AppTable"]] = relationship(

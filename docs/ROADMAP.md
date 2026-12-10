@@ -51,12 +51,13 @@ Three ways to run a converted system:
 |---|---|
 | Corpus | 67 real files, 78 MB, 27 domains (`corpus/manifest.json`) |
 | Parse success | **67/67** (legacy formats parse values-only since C4) |
-| Data rows parsed | 417,944 |
+| Data rows parsed | 442,341 |
 | Golden header accuracy | **29/29 (100%)** |
 | Golden sheet-inclusion accuracy | 5/5 |
+| Golden relationships (precision/recall) | **100% / 100%** (4/4 on annotated files) |
 | Formula agreement vs Excel cached values | **88.7%** of scorable sampled cells (9,507/10,716; 0 empty-where-Excel-has-a-value after C3.0 fallback) |
 | Slowest files | 20 MB sales file ≈ 129 s · flood archive ≈ 96 s · 263k-row ERP export ≈ 68 s |
-| Tests | 60 passing (unit + API + exporter + WASM-sync guard + fuzz) |
+| Tests | 64 passing (unit + API + exporter + WASM-sync guard + fuzz + migrations) |
 
 Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 `RAND` (volatile/simulation), `NORM.INV`/`LOG`, `OFFSET`, `RANK.EQ`.
@@ -74,7 +75,7 @@ Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 | C4 | Formats, performance & async processing | L | ✅ Done (formats, CSV, async jobs, streaming) |
 | C5 | Relationships & data modelling | M | ✅ Done (scoring, splits, composite keys, golden P/R) |
 | C6 | Diagnostics & trust UX in Review | M | ✅ Done (per-cell mismatch highlighting + static choice) |
-| C7 | Hardening & release quality | M | 🔨 Upload guards + fuzz/CI done; migrations next |
+| C7 | Hardening & release quality | M | ✅ Done (guards, migrations, fuzz, gates, checklist) |
 
 ### Track B — Product experience
 
@@ -310,10 +311,16 @@ benchmark warning category surfaces in UI; zero silent data loss.
 **Depends on:** C1–C3 flags. **Blocks:** customer trust sign-off for C3.
 
 ### C7 — Hardening & release quality
-**Status:** Upload guardrails, schema versioning (`schema_version: 2` in
-every parse result), corrupt-input fuzz tests, and CI (pytest + WASM-sync
-guard on every push; nightly full-corpus benchmark) delivered. Remaining:
-DB schema migrations for converted systems, expanded fuzz corpus in CI.
+**Status:** Complete — upload guardrails, schema versioning
+(`schema_version: 2` in every parse result), DB migrations for converted
+systems (`backend/app/migrations.py`: startup `ALTER TABLE` for existing
+databases plus idempotent in-place upgrades of stored column schemas,
+keyed off each app's `schema_version`), corrupt-input + seeded-mutation
+fuzz tests in CI, nightly full-corpus benchmark with enforced regression
+gates (`tools/check_gates.py`: no timeouts/unexpected errors, golden
+headers/inclusion/relationships at 100%, agreement floor 88%), and a
+release checklist (`docs/RELEASE_CHECKLIST.md`). The AST evaluator (C3)
+removes `eval` entirely; macros are detected, never executed.
 **Status (uploads):** Upload guardrails delivered — server-side size limit
 (`MAX_UPLOAD_MB`, default 100) and uncompressed-workbook cap
 (`MAX_UNCOMPRESSED_MB`, default 500) enforced on parse and re-import

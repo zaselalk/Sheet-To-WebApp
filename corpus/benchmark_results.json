@@ -3,7 +3,7 @@
     {
       "file": "01_adventureworks_sales.xlsx",
       "format": "xlsx",
-      "seconds": 55.73,
+      "seconds": 55.65,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -145,6 +145,7 @@
       ],
       "total_rows": 263562,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -159,7 +160,7 @@
     {
       "file": "02_auto_supply_chain_data.xlsx",
       "format": "xlsx",
-      "seconds": 0.12,
+      "seconds": 0.08,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -351,6 +352,7 @@
       ],
       "total_rows": 1187,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -365,7 +367,7 @@
     {
       "file": "03_catalog_marketing.xlsx",
       "format": "xlsx",
-      "seconds": 0.28,
+      "seconds": 0.33,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -393,6 +395,7 @@
       ],
       "total_rows": 1000,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -433,6 +436,7 @@
       ],
       "total_rows": 300,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -447,7 +451,7 @@
     {
       "file": "05_drugstore_sales.xlsx",
       "format": "xlsx",
-      "seconds": 0.11,
+      "seconds": 0.0,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -472,6 +476,7 @@
       ],
       "total_rows": 50,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -486,7 +491,7 @@
     {
       "file": "06_ecommercetransactions.xls",
       "format": "xls",
-      "seconds": 9.08,
+      "seconds": 9.52,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -551,6 +556,15 @@
       ],
       "total_rows": 10798,
       "relationships": 1,
+      "relationship_list": [
+        {
+          "from_table": "returns",
+          "from_column": "Order ID",
+          "to_table": "orders",
+          "to_column": "Row ID",
+          "score": 0.8
+        }
+      ],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -565,7 +579,7 @@
     {
       "file": "07_flooddatamasterlistrev.xlsx",
       "format": "xlsx",
-      "seconds": 17.25,
+      "seconds": 18.13,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -630,6 +644,7 @@
       ],
       "total_rows": 4254,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 2000,
         "match": 1351,
@@ -682,7 +697,7 @@
     {
       "file": "08_house_sales.xlsx",
       "format": "xlsx",
-      "seconds": 0.03,
+      "seconds": 0.04,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -708,6 +723,7 @@
       ],
       "total_rows": 252,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -722,7 +738,7 @@
     {
       "file": "09_inventory_data.xlsx",
       "format": "xlsx",
-      "seconds": 2.5,
+      "seconds": 2.56,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -769,6 +785,15 @@
       ],
       "total_rows": 34222,
       "relationships": 1,
+      "relationship_list": [
+        {
+          "from_table": "past_orders",
+          "from_column": "SKU ID",
+          "to_table": "stock",
+          "to_column": "SKU ID",
+          "score": 0.9
+        }
+      ],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -783,7 +808,7 @@
     {
       "file": "10_loan_classification.xlsx",
       "format": "xlsx",
-      "seconds": 0.13,
+      "seconds": 0.15,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -811,6 +836,7 @@
       ],
       "total_rows": 614,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -850,6 +876,7 @@
       ],
       "total_rows": 36,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -864,7 +891,7 @@
     {
       "file": "12_procurement_analysis_sample.xlsx",
       "format": "xlsx",
-      "seconds": 0.42,
+      "seconds": 0.2,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -962,6 +989,7 @@
       ],
       "total_rows": 12,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -976,7 +1004,7 @@
     {
       "file": "13_questionnaire_data.xlsx",
       "format": "xlsx",
-      "seconds": 0.04,
+      "seconds": 0.07,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1021,6 +1049,7 @@
       ],
       "total_rows": 60,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 90,
         "match": 90,
@@ -1035,7 +1064,7 @@
     {
       "file": "14_reliance_ns.xlsx",
       "format": "xlsx",
-      "seconds": 0.07,
+      "seconds": 0.08,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1063,6 +1092,7 @@
       ],
       "total_rows": 250,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -1077,7 +1107,7 @@
     {
       "file": "15_refunds.xlsx",
       "format": "xlsx",
-      "seconds": 0.05,
+      "seconds": 0.04,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1102,6 +1132,7 @@
       ],
       "total_rows": 500,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -1116,7 +1147,7 @@
     {
       "file": "16_sales_and_marketing_sample.xlsx",
       "format": "xlsx",
-      "seconds": 0.52,
+      "seconds": 0.5,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1213,21 +1244,38 @@
         },
         {
           "sheet_name": "test",
-          "classification": "report",
+          "classification": "data",
           "segment_index": 1,
-          "range": "A1:G11",
+          "range": "A1:B11",
           "hidden_columns": 0,
-          "header_row": 4,
-          "row_count": 6,
-          "columns_count": 7,
+          "header_row": 1,
+          "row_count": 8,
+          "columns_count": 2,
           "suggested_include": true,
           "calc_columns": 0,
           "fallback_columns": 0,
           "unsupported_columns": 0,
           "enum_columns": 0,
           "types": {
-            "text": 1,
-            "integer": 5,
+            "text": 2
+          }
+        },
+        {
+          "sheet_name": "test",
+          "classification": "data",
+          "segment_index": 2,
+          "range": "C1:G11",
+          "hidden_columns": 0,
+          "header_row": 4,
+          "row_count": 6,
+          "columns_count": 5,
+          "suggested_include": true,
+          "calc_columns": 0,
+          "fallback_columns": 0,
+          "unsupported_columns": 0,
+          "enum_columns": 0,
+          "types": {
+            "integer": 4,
             "number": 1
           }
         },
@@ -1304,8 +1352,9 @@
           }
         }
       ],
-      "total_rows": 74,
+      "total_rows": 82,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -1320,7 +1369,7 @@
     {
       "file": "17_sample_superstore.xls",
       "format": "xls",
-      "seconds": 9.27,
+      "seconds": 9.49,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1385,6 +1434,15 @@
       ],
       "total_rows": 10798,
       "relationships": 1,
+      "relationship_list": [
+        {
+          "from_table": "returns",
+          "from_column": "Order ID",
+          "to_table": "orders",
+          "to_column": "Row ID",
+          "score": 0.8
+        }
+      ],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -1399,7 +1457,7 @@
     {
       "file": "18_smoking_drinking.xlsx",
       "format": "xlsx",
-      "seconds": 0.71,
+      "seconds": 0.79,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1425,6 +1483,7 @@
       ],
       "total_rows": 8761,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -1439,7 +1498,7 @@
     {
       "file": "19_supermarkettransactions.xlsx",
       "format": "xlsx",
-      "seconds": 3.99,
+      "seconds": 4.59,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1468,6 +1527,7 @@
       ],
       "total_rows": 14059,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -1482,7 +1542,7 @@
     {
       "file": "20_supplier_quality_analysis_sample.xlsx",
       "format": "xlsx",
-      "seconds": 0.2,
+      "seconds": 0.19,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1580,6 +1640,7 @@
       ],
       "total_rows": 54,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -1594,7 +1655,7 @@
     {
       "file": "21_supply_chain_logisitcs_problem.xlsx",
       "format": "xlsx",
-      "seconds": 2.71,
+      "seconds": 3.04,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1753,6 +1814,7 @@
       ],
       "total_rows": 12873,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -1793,6 +1855,7 @@
       ],
       "total_rows": 16,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -1807,7 +1870,7 @@
     {
       "file": "23_world_bank_co2.xlsx",
       "format": "xlsx",
-      "seconds": 10.93,
+      "seconds": 11.33,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1984,6 +2047,7 @@
       ],
       "total_rows": 47020,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -1998,7 +2062,7 @@
     {
       "file": "24_baseball_salaries_2011.xlsx",
       "format": "xlsx",
-      "seconds": 0.07,
+      "seconds": 0.11,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2024,6 +2088,7 @@
       ],
       "total_rows": 843,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -2038,7 +2103,7 @@
     {
       "file": "25_beverage_sales.xlsx",
       "format": "xlsx",
-      "seconds": 0.02,
+      "seconds": 0.03,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2083,6 +2148,7 @@
       ],
       "total_rows": 42,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 4,
         "match": 4,
@@ -2097,7 +2163,7 @@
     {
       "file": "26_bicycle_inventory.xlsx",
       "format": "xlsx",
-      "seconds": 0.02,
+      "seconds": 0.03,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2124,6 +2190,7 @@
       ],
       "total_rows": 24,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 71,
         "match": 71,
@@ -2138,7 +2205,7 @@
     {
       "file": "27_cell_phone_survey.xlsx",
       "format": "xlsx",
-      "seconds": 0.08,
+      "seconds": 0.1,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2202,6 +2269,7 @@
       ],
       "total_rows": 154,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 72,
         "match": 54,
@@ -2254,7 +2322,7 @@
     {
       "file": "28_census_education_data.xlsx",
       "format": "xlsx",
-      "seconds": 0.02,
+      "seconds": 0.01,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2280,6 +2348,7 @@
       ],
       "total_rows": 25,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -2319,6 +2388,7 @@
       ],
       "total_rows": 24,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -2333,7 +2403,7 @@
     {
       "file": "30_colleges_and_universities.xlsx",
       "format": "xlsx",
-      "seconds": 0.11,
+      "seconds": 0.1,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2399,6 +2469,7 @@
       ],
       "total_rows": 157,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 307,
         "match": 306,
@@ -2421,7 +2492,7 @@
     {
       "file": "31_computer_repair_times.xlsx",
       "format": "xlsx",
-      "seconds": 0.09,
+      "seconds": 0.1,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2486,6 +2557,7 @@
       ],
       "total_rows": 337,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 260,
         "match": 260,
@@ -2565,6 +2637,7 @@
       ],
       "total_rows": 856,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 894,
         "match": 894,
@@ -2579,7 +2652,7 @@
     {
       "file": "33_eeo_employment_report.xlsx",
       "format": "xlsx",
-      "seconds": 0.04,
+      "seconds": 0.03,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2605,6 +2678,7 @@
       ],
       "total_rows": 21,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -2619,7 +2693,7 @@
     {
       "file": "34_energy_production_consumption.xlsx",
       "format": "xlsx",
-      "seconds": 0.02,
+      "seconds": 0.03,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2627,11 +2701,11 @@
           "sheet_name": "Data",
           "classification": "data",
           "segment_index": 1,
-          "range": "A4:H69",
+          "range": "A4:B69",
           "hidden_columns": 0,
           "header_row": 5,
           "row_count": 64,
-          "columns_count": 8,
+          "columns_count": 2,
           "suggested_include": true,
           "calc_columns": 0,
           "fallback_columns": 0,
@@ -2639,12 +2713,31 @@
           "enum_columns": 0,
           "types": {
             "integer": 1,
-            "number": 7
+            "number": 1
+          }
+        },
+        {
+          "sheet_name": "Data",
+          "classification": "data",
+          "segment_index": 2,
+          "range": "C4:H69",
+          "hidden_columns": 0,
+          "header_row": 4,
+          "row_count": 65,
+          "columns_count": 6,
+          "suggested_include": true,
+          "calc_columns": 0,
+          "fallback_columns": 0,
+          "unsupported_columns": 0,
+          "enum_columns": 0,
+          "types": {
+            "text": 6
           }
         }
       ],
-      "total_rows": 64,
+      "total_rows": 129,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -2659,7 +2752,7 @@
     {
       "file": "35_firm_data_660_week_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.02,
+      "seconds": 0.04,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2706,6 +2799,7 @@
       ],
       "total_rows": 15,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 6,
         "match": 5,
@@ -2728,7 +2822,7 @@
     {
       "file": "36_gasoline_prices.xlsx",
       "format": "xlsx",
-      "seconds": 0.56,
+      "seconds": 0.55,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2773,6 +2867,7 @@
       ],
       "total_rows": 1114,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 1666,
         "match": 1666,
@@ -2849,6 +2944,7 @@
       ],
       "total_rows": 122,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 89,
         "match": 88,
@@ -2993,6 +3089,7 @@
       ],
       "total_rows": 60,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 56,
         "match": 56,
@@ -3007,7 +3104,7 @@
     {
       "file": "39_outsourcing_decision_model_monte_carlo_simulation.xlsx",
       "format": "xlsx",
-      "seconds": 0.11,
+      "seconds": 0.12,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3034,6 +3131,7 @@
       ],
       "total_rows": 98,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 592,
         "match": 247,
@@ -3087,7 +3185,7 @@
     {
       "file": "40_president_s_inn_guest_database_660_week_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.07,
+      "seconds": 0.05,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3134,6 +3232,7 @@
       ],
       "total_rows": 60,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 150,
         "match": 150,
@@ -3148,7 +3247,7 @@
     {
       "file": "41_purchase_orders.xlsx",
       "format": "xlsx",
-      "seconds": 0.21,
+      "seconds": 0.18,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3309,6 +3408,7 @@
       ],
       "total_rows": 680,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 445,
         "match": 443,
@@ -3340,7 +3440,7 @@
     {
       "file": "42_sales_transactions.xlsx",
       "format": "xlsx",
-      "seconds": 0.37,
+      "seconds": 0.43,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3405,6 +3505,7 @@
       ],
       "total_rows": 942,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 3,
         "match": 3,
@@ -3419,7 +3520,7 @@
     {
       "file": "43_sklenka_skis_linear_optimization.xlsx",
       "format": "xlsx",
-      "seconds": 0.03,
+      "seconds": 0.04,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3462,6 +3563,7 @@
       ],
       "total_rows": 27,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 10,
         "match": 10,
@@ -3476,7 +3578,7 @@
     {
       "file": "44_store_and_regional_sales_database_660_week_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.1,
+      "seconds": 0.17,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3484,19 +3586,36 @@
           "sheet_name": "Pivot",
           "classification": "report",
           "segment_index": 1,
-          "range": "A4:E14",
+          "range": "A4:B14",
           "hidden_columns": 0,
-          "header_row": 5,
-          "row_count": 8,
-          "columns_count": 5,
+          "header_row": 4,
+          "row_count": 9,
+          "columns_count": 2,
           "suggested_include": true,
           "calc_columns": 0,
           "fallback_columns": 0,
           "unsupported_columns": 0,
           "enum_columns": 0,
           "types": {
-            "integer": 1,
-            "number": 4
+            "text": 2
+          }
+        },
+        {
+          "sheet_name": "Pivot",
+          "classification": "report",
+          "segment_index": 2,
+          "range": "C4:E14",
+          "hidden_columns": 0,
+          "header_row": 5,
+          "row_count": 8,
+          "columns_count": 3,
+          "suggested_include": true,
+          "calc_columns": 0,
+          "fallback_columns": 0,
+          "unsupported_columns": 0,
+          "enum_columns": 0,
+          "types": {
+            "number": 3
           }
         },
         {
@@ -3520,8 +3639,9 @@
           }
         }
       ],
-      "total_rows": 104,
+      "total_rows": 113,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 96,
         "match": 96,
@@ -3563,6 +3683,7 @@
       ],
       "total_rows": 21,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 21,
         "match": 21,
@@ -3577,7 +3698,7 @@
     {
       "file": "46_freshman_college_data.xlsx",
       "format": "xlsx",
-      "seconds": 0.09,
+      "seconds": 0.1,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3623,6 +3744,7 @@
       ],
       "total_rows": 60,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -3637,7 +3759,7 @@
     {
       "file": "47_codense_employee_sheet.xlsx",
       "format": "xlsx",
-      "seconds": 0.26,
+      "seconds": 0.28,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3665,6 +3787,7 @@
       ],
       "total_rows": 1000,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -3724,6 +3847,7 @@
       ],
       "total_rows": 29,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -3764,6 +3888,7 @@
       ],
       "total_rows": 4,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -3778,7 +3903,7 @@
     {
       "file": "50_codense_product_sheet_3.xlsx",
       "format": "xlsx",
-      "seconds": 0.01,
+      "seconds": 0.02,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3804,6 +3929,7 @@
       ],
       "total_rows": 20,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -3818,7 +3944,7 @@
     {
       "file": "51_codense_salary_sheet_1.xlsx",
       "format": "xlsx",
-      "seconds": 0.01,
+      "seconds": 0.02,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3844,6 +3970,7 @@
       ],
       "total_rows": 21,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -3858,7 +3985,7 @@
     {
       "file": "52_codense_sales_sheet_1.xlsx",
       "format": "xlsx",
-      "seconds": 0.03,
+      "seconds": 0.0,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3884,6 +4011,7 @@
       ],
       "total_rows": 39,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -3898,7 +4026,7 @@
     {
       "file": "53_codense_sales_sheet_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.29,
+      "seconds": 0.38,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3926,6 +4054,7 @@
       ],
       "total_rows": 1000,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -3940,7 +4069,7 @@
     {
       "file": "54_assignment_10.xlsx",
       "format": "xlsx",
-      "seconds": 0.04,
+      "seconds": 0.05,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3967,6 +4096,7 @@
       ],
       "total_rows": 6,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 6,
         "match": 6,
@@ -3981,7 +4111,7 @@
     {
       "file": "55_assignment_13.xlsx",
       "format": "xlsx",
-      "seconds": 0.08,
+      "seconds": 0.06,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4007,6 +4137,7 @@
       ],
       "total_rows": 14,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 28,
         "match": 28,
@@ -4021,7 +4152,7 @@
     {
       "file": "56_assignment_14_1.xlsx",
       "format": "xlsx",
-      "seconds": 0.01,
+      "seconds": 0.02,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4048,6 +4179,7 @@
       ],
       "total_rows": 5,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -4062,27 +4194,44 @@
     {
       "file": "57_assignment_16_17.xlsx",
       "format": "xlsx",
-      "seconds": 0.27,
+      "seconds": 0.26,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
         {
           "sheet_name": "PLACE VS PROFIT",
-          "classification": "report",
+          "classification": "data",
           "segment_index": 1,
-          "range": "A3:F9",
+          "range": "A3:B9",
           "hidden_columns": 0,
-          "header_row": 4,
-          "row_count": 4,
-          "columns_count": 6,
+          "header_row": 3,
+          "row_count": 5,
+          "columns_count": 2,
           "suggested_include": true,
           "calc_columns": 0,
           "fallback_columns": 0,
           "unsupported_columns": 0,
           "enum_columns": 0,
           "types": {
-            "text": 1,
-            "integer": 5
+            "text": 2
+          }
+        },
+        {
+          "sheet_name": "PLACE VS PROFIT",
+          "classification": "data",
+          "segment_index": 2,
+          "range": "C3:F9",
+          "hidden_columns": 0,
+          "header_row": 4,
+          "row_count": 4,
+          "columns_count": 4,
+          "suggested_include": true,
+          "calc_columns": 0,
+          "fallback_columns": 0,
+          "unsupported_columns": 0,
+          "enum_columns": 0,
+          "types": {
+            "integer": 4
           }
         },
         {
@@ -4125,21 +4274,38 @@
         },
         {
           "sheet_name": "Sheet8",
-          "classification": "report",
+          "classification": "data",
           "segment_index": 1,
-          "range": "A3:F9",
+          "range": "A3:B9",
           "hidden_columns": 0,
-          "header_row": 4,
-          "row_count": 4,
-          "columns_count": 6,
+          "header_row": 3,
+          "row_count": 5,
+          "columns_count": 2,
           "suggested_include": true,
           "calc_columns": 0,
           "fallback_columns": 0,
           "unsupported_columns": 0,
           "enum_columns": 0,
           "types": {
-            "text": 1,
-            "integer": 5
+            "text": 2
+          }
+        },
+        {
+          "sheet_name": "Sheet8",
+          "classification": "data",
+          "segment_index": 2,
+          "range": "C3:F9",
+          "hidden_columns": 0,
+          "header_row": 4,
+          "row_count": 4,
+          "columns_count": 4,
+          "suggested_include": true,
+          "calc_columns": 0,
+          "fallback_columns": 0,
+          "unsupported_columns": 0,
+          "enum_columns": 0,
+          "types": {
+            "integer": 4
           }
         },
         {
@@ -4200,8 +4366,9 @@
           }
         }
       ],
-      "total_rows": 45,
+      "total_rows": 55,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 72,
         "match": 72,
@@ -4216,7 +4383,7 @@
     {
       "file": "58_assignment_12.xlsx",
       "format": "xlsx",
-      "seconds": 0.02,
+      "seconds": 0.04,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4263,6 +4430,7 @@
       ],
       "total_rows": 32,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -4277,7 +4445,7 @@
     {
       "file": "59_macro_enabled_workbook1.xlsm",
       "format": "xlsm",
-      "seconds": 0.01,
+      "seconds": 0.02,
       "status": "ok",
       "macro_detected": true,
       "sheets": [
@@ -4302,6 +4470,7 @@
       ],
       "total_rows": 7,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -4316,7 +4485,7 @@
     {
       "file": "60_macros_project1.xlsm",
       "format": "xlsm",
-      "seconds": 0.04,
+      "seconds": 0.06,
       "status": "ok",
       "macro_detected": true,
       "sheets": [
@@ -4404,6 +4573,7 @@
       ],
       "total_rows": 27,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -4418,7 +4588,7 @@
     {
       "file": "61_nvidia_dcf.xlsx",
       "format": "xlsx",
-      "seconds": 0.45,
+      "seconds": 0.38,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4648,6 +4818,7 @@
       ],
       "total_rows": 321,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 1778,
         "match": 1586,
@@ -4700,7 +4871,7 @@
     {
       "file": "62_goal_seek_example.xlsb",
       "format": "xlsb",
-      "seconds": 0.04,
+      "seconds": 0.05,
       "status": "ok",
       "macro_detected": true,
       "sheets": [
@@ -4745,6 +4916,7 @@
       ],
       "total_rows": 7,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -4759,7 +4931,7 @@
     {
       "file": "63_personal_finance_tracker.ods",
       "format": "ods",
-      "seconds": 0.14,
+      "seconds": 0.18,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4767,18 +4939,36 @@
           "sheet_name": "Data",
           "classification": "data",
           "segment_index": 1,
-          "range": "A4:G21",
+          "range": "A4:C21",
           "hidden_columns": 0,
-          "header_row": 6,
-          "row_count": 15,
-          "columns_count": 7,
+          "header_row": 5,
+          "row_count": 16,
+          "columns_count": 3,
           "suggested_include": true,
           "calc_columns": 0,
           "fallback_columns": 0,
           "unsupported_columns": 0,
           "enum_columns": 0,
           "types": {
-            "text": 7
+            "text": 3
+          }
+        },
+        {
+          "sheet_name": "Data",
+          "classification": "data",
+          "segment_index": 2,
+          "range": "D4:G21",
+          "hidden_columns": 0,
+          "header_row": 6,
+          "row_count": 15,
+          "columns_count": 4,
+          "suggested_include": true,
+          "calc_columns": 0,
+          "fallback_columns": 0,
+          "unsupported_columns": 0,
+          "enum_columns": 0,
+          "types": {
+            "text": 4
           }
         },
         {
@@ -4837,8 +5027,9 @@
           }
         }
       ],
-      "total_rows": 64,
+      "total_rows": 80,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -4880,6 +5071,7 @@
       ],
       "total_rows": 390,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -4894,7 +5086,7 @@
     {
       "file": "65_02_sales_data_laura.xlsx",
       "format": "xlsx",
-      "seconds": 69.02,
+      "seconds": 70.42,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4922,6 +5114,7 @@
       ],
       "total_rows": 9999,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 0,
         "match": 0,
@@ -4936,7 +5129,7 @@
     {
       "file": "66_10_project_tracker_template.xlsx",
       "format": "xlsx",
-      "seconds": 0.18,
+      "seconds": 0.32,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -5041,7 +5234,30 @@
         }
       ],
       "total_rows": 61,
-      "relationships": 5,
+      "relationships": 3,
+      "relationship_list": [
+        {
+          "from_table": "projects",
+          "from_column": "Owner",
+          "to_table": "team",
+          "to_column": "Name",
+          "score": 1.0
+        },
+        {
+          "from_table": "tasks",
+          "from_column": "Project ID",
+          "to_table": "projects",
+          "to_column": "Project ID",
+          "score": 0.9
+        },
+        {
+          "from_table": "tasks",
+          "from_column": "Owner",
+          "to_table": "team",
+          "to_column": "Name",
+          "score": 1.0
+        }
+      ],
       "agreement": {
         "sampled": 373,
         "match": 0,
@@ -5056,7 +5272,7 @@
     {
       "file": "67_11_sales_data_dashboard.xlsx",
       "format": "xlsx",
-      "seconds": 32.71,
+      "seconds": 61.79,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -5216,6 +5432,7 @@
       ],
       "total_rows": 12540,
       "relationships": 0,
+      "relationship_list": [],
       "agreement": {
         "sampled": 2000,
         "match": 2000,
@@ -5233,6 +5450,11 @@
     "header_total": 29,
     "include_ok": 5,
     "include_total": 5,
+    "rel_ok": 4,
+    "rel_expected": 4,
+    "rel_predicted": 4,
+    "rel_precision": 1.0,
+    "rel_recall": 1.0,
     "misses": []
   }
 }

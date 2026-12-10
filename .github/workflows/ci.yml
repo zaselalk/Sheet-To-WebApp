@@ -54,6 +54,8 @@ jobs:
         run: python tools/collect_corpus.py
       - name: Run benchmark
         run: python tools/benchmark.py --timeout 300
+      - name: Enforce benchmark gates
+        run: python tools/check_gates.py
       - name: Upload baseline report
         uses: actions/upload-artifact@v4
         with:
