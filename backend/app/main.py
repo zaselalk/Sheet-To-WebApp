@@ -4,6 +4,8 @@ from __future__ import annotations
 import csv
 import io
 import json
+import os
+import zipfile
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -349,6 +351,23 @@ def validate_pk_unique(db: Session, table: AppTable, data: dict, exclude_id: int
 # Parse & create
 # --------------------------------------------------------------------------- #
 ALLOWED_EXT = (".xlsx", ".xlsm", ".xls", ".xlsb", ".ods", ".csv")
+MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "100"))
+MAX_UNCOMPRESSED_MB = int(os.environ.get("MAX_UNCOMPRESSED_MB", "500"))
+
+
+def _check_upload_size(data: bytes, filename: str) -> None:
+    """Guardrails (C7): reject oversized uploads and zip-bomb workbooks
+    before the parser touches them."""
+    if len(data) > MAX_UPLOAD_MB * 1024 * 1024:
+        raise HTTPException(413, f"File is larger than the {MAX_UPLOAD_MB} MB upload limit")
+    if filename.lower().endswith((".xlsx", ".xlsm", ".xlsb", ".ods")):
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as zf:
+                total = sum(info.file_size for info in zf.infolist())
+        except Exception:
+            return  # parser will surface a readable error below
+        if total > MAX_UNCOMPRESSED_MB * 1024 * 1024:
+            raise HTTPException(413, f"Workbook expands beyond the {MAX_UNCOMPRESSED_MB} MB safety limit")
 
 
 @app.post("/api/parse")
@@ -359,6 +378,7 @@ async def parse_upload(file: UploadFile = File(...), user: User = Depends(curren
     if not file.filename or not file.filename.lower().endswith(ALLOWED_EXT):
         raise HTTPException(400, "Please upload an .xlsx, .xlsm, .xls, .xlsb, .ods or .csv file")
     data = await file.read()
+    _check_upload_size(data, file.filename)
     try:
         parsed = parse_workbook(data, file.filename)
     except Exception as exc:  # corrupt / unsupported workbook
@@ -718,6 +738,7 @@ async def reimport(app_id: int, file: UploadFile = File(...),
     if not file.filename or not file.filename.lower().endswith(ALLOWED_EXT):
         raise HTTPException(400, "Please upload an .xlsx, .xlsm, .xls, .xlsb, .ods or .csv file")
     data_bytes = await file.read()
+    _check_upload_size(data_bytes, file.filename)
     try:
         parsed = parse_workbook(data_bytes, file.filename)
     except Exception as exc:

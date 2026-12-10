@@ -1178,8 +1178,15 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
 
 
 def _parse_csv(data: bytes, filename: str, macros: list[str]) -> dict[str, Any]:
-    text = data.decode("utf-8-sig", errors="replace")
-    reader = list(csv.reader(io.StringIO(text)))
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = data.decode("latin-1")
+    try:
+        dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t|")
+    except csv.Error:
+        dialect = csv.excel
+    reader = list(csv.reader(io.StringIO(text), dialect))
     if not reader:
         return {"filename": filename, "macro_detected": False, "macros": [],
                 "sheets": [], "relationships": [], "warnings": []}
@@ -1198,6 +1205,14 @@ def _parse_csv(data: bytes, filename: str, macros: list[str]) -> dict[str, Any]:
         if not pk_done and h.strip().lower().endswith("_id") and len(set(map(str, vals))) == len(vals) and vals:
             is_pk = pk_done = True
         csv_type = _infer_type(vals)
+        if csv_type in ("integer", "number"):
+            for r in rows:
+                v = r.get(h)
+                if isinstance(v, str) and not re.fullmatch(r"-?0\d+", v.strip()):
+                    parsed_num = _parse_locale_number(v)
+                    if parsed_num is not None:
+                        r[h] = int(parsed_num) if csv_type == "integer" and float(parsed_num).is_integer() else parsed_num
+            vals = [r[h] for r in rows]
         columns.append({"name": h, "label": h, "type": csv_type, "letter": "",
                         "dropdown_values": [], "is_calculated": False,
                         "formula": None, "formula_base_row": None,
@@ -1253,12 +1268,13 @@ def suggest_relationships(sheets: list[dict[str, Any]]) -> list[dict[str, Any]]:
     rels: list[dict[str, Any]] = []
     seen: set[tuple] = set()
 
-    def add(frm_t, frm_c, to_t, to_c, reason):
+    def add(frm_t, frm_c, to_t, to_c, reason, score=0.8):
         key = (frm_t, frm_c, to_t, to_c)
         if key not in seen and frm_t != to_t:
             seen.add(key)
             rels.append({"from_table": frm_t, "from_column": frm_c,
-                         "to_table": to_t, "to_column": to_c, "reason": reason})
+                         "to_table": to_t, "to_column": to_c, "reason": reason,
+                         "score": round(float(score), 2)})
 
     for sh in sheets:
         if not sh["suggested_include"]:
@@ -1284,13 +1300,13 @@ def suggest_relationships(sheets: list[dict[str, Any]]) -> list[dict[str, Any]]:
                             pk = next((c for c in other["columns"] if c["is_pk"]), other["columns"][0] if other["columns"] else None)
                             if pk:
                                 add(sh["table_name"], key_col, other["table_name"], pk["name"],
-                                    "Formula looks up this sheet")
+                                    "Formula looks up this sheet", score=0.95)
             # name match with a target PK (id-like columns only, to avoid
             # matching shared dimension columns like "city")
             if _is_id_like(cname):
                 for t in targets:
                     if cname == t["pk"]:
-                        add(sh["table_name"], cname, t["table"], t["pk"], "Column name matches target key")
+                        add(sh["table_name"], cname, t["table"], t["pk"], "Column name matches target key", score=0.9)
             # *_id naming matching a table name
             low = slugify(cname)
             if low.endswith("_id"):
@@ -1303,7 +1319,7 @@ def suggest_relationships(sheets: list[dict[str, Any]]) -> list[dict[str, Any]]:
                         pk = next((c for c in other["columns"] if c["is_pk"]), None)
                         if pk:
                             add(sh["table_name"], cname, other["table_name"], pk["name"],
-                                "Name suggests a link to this table")
+                                "Name suggests a link to this table", score=0.8)
             # value-overlap inference (id-like columns only)
             if _is_id_like(cname):
                 vals = {str(r.get(cname)) for r in sh["rows"] if r.get(cname) is not None}
@@ -1316,5 +1332,20 @@ def suggest_relationships(sheets: list[dict[str, Any]]) -> list[dict[str, Any]]:
                         overlap = len(vals & t["values"]) / len(vals)
                         if overlap >= 0.8:
                             add(sh["table_name"], cname, t["table"], t["pk"],
-                                "Values match the target key")
+                                "Values match the target key", score=0.5 + 0.5 * overlap)
+            # dropdown-source inference: enum values found in another table's
+            # column suggest a link (the enum stays usable as a static list)
+            if col.get("type") == "enum" and col.get("dropdown_values"):
+                enum_vals = {str(v) for v in col["dropdown_values"]}
+                for other in sheets:
+                    if other["table_name"] == sh["table_name"] or not other["suggested_include"]:
+                        continue
+                    for oc in other["columns"]:
+                        oval = {str(r.get(oc["name"])) for r in other["rows"] if r.get(oc["name"]) is not None}
+                        if not oval:
+                            continue
+                        coverage = len(enum_vals & oval) / len(enum_vals)
+                        if coverage >= 0.8:
+                            add(sh["table_name"], cname, other["table_name"], oc["name"],
+                                "Dropdown values match this column", score=coverage)
     return rels

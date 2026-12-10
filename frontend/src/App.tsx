@@ -15,7 +15,7 @@ type TableDef = {
   is_lookup_source?: boolean; preview_rows?: Record<string, unknown>[];
   header_row?: number; chart_count?: number;
 };
-type Rel = { from_table: string; from_column: string; to_table: string; to_column: string; reason?: string };
+type Rel = { from_table: string; from_column: string; to_table: string; to_column: string; reason?: string; score?: number };
 type AppDef = {
   id: number; name: string; source_filename: string; role: string;
   macro_detected: boolean; created_at: string; tables: TableDef[];
@@ -479,7 +479,7 @@ function Review({ draft, onCancel, onCreated, setError }: {
             <label key={i} className="rowflex mb" style={{ fontSize: 14 }}>
               <input type="checkbox" checked={r.include} onChange={(e) => setRels((p) => p.map((x, xi) => xi === i ? { ...x, include: e.target.checked } : x))} />
               <span className="mono">{r.from_table}.{r.from_column}</span> → <span className="mono">{r.to_table}.{r.to_column}</span>
-              <span className="meta">{r.reason}</span>
+              <span className="meta">{r.reason}{r.score ? ` · ${Math.round(r.score * 100)}% match` : ''}</span>
             </label>
           ))}
           <p className="meta">Linked fields get dropdown pickers in forms instead of free-text boxes.</p>

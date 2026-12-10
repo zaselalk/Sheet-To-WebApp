@@ -133,6 +133,17 @@ def test_auth_required():
     assert client.get("/api/apps").status_code == 401
 
 
+def test_upload_size_guard(monkeypatch):
+    import app.main as main_module
+    r = client.post("/api/auth/register", json={
+        "name": "Guard", "email": "guard@test.example", "password": "secret123"})
+    token = r.json()["token"]
+    monkeypatch.setattr(main_module, "MAX_UPLOAD_MB", 0)
+    r = client.post("/api/parse", headers=auth_headers(token),
+                    files={"file": ("tiny.xlsx", b"x")})
+    assert r.status_code == 413
+
+
 def test_dashboard_chart_sums_measure_per_group(made_app):
     made, token = made_app
     r = client.get(f"/api/apps/{made['id']}/dashboard", headers=auth_headers(token))

@@ -488,3 +488,13 @@ def test_ods_values_conversion():
     sheet = parsed["sheets"][0]
     assert [r["id"] for r in sheet["rows"]] == [1, 2]
     assert any(w["code"] == "legacy_format_values_only" for w in parsed["warnings"])
+
+
+def test_csv_encoding_and_delimiter_sniffing():
+    raw = "id;name;amount\n1;café;1.234,56\n2;thé;750,00\n".encode("latin-1")
+    parsed = parse_workbook(raw, "data.csv")
+    sheet = parsed["sheets"][0]
+    assert [c["name"] for c in sheet["columns"]] == ["id", "name", "amount"]
+    assert sheet["rows"][0]["name"] == "café"
+    assert sheet["rows"][0]["amount"] == 1234.56
+    assert sheet["rows"][1]["amount"] == 750.0

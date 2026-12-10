@@ -71,10 +71,10 @@ Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 | C1 | Sheet segmentation & understanding | L | 🔨 In progress (slices 1–3 done) |
 | C2 | Type inference & data quality v2 | M | ✅ Done |
 | C3 | Formula engine v2 (incl. cached-value fallback) | L | ⬜ Next |
-| C4 | Formats, performance & async processing | L | 🔨 Formats done; perf/async next |
-| C5 | Relationships & data modelling | M | ⬜ Planned |
+| C4 | Formats, performance & async processing | L | 🔨 Formats + CSV sniffing done; perf/async next |
+| C5 | Relationships & data modelling | M | 🔨 Scoring + dropdown-source suggestions done |
 | C6 | Diagnostics & trust UX in Review | M | 🔨 v1 done (warnings API + UI) |
-| C7 | Hardening & release quality | M | ⬜ Planned |
+| C7 | Hardening & release quality | M | 🔨 Upload/zip guards done; full hardening next |
 
 ### Track B — Product experience
 
@@ -213,11 +213,11 @@ report. **Depends on:** C0 (oracle), C2 (dates likely first).
 ### C4 — Formats, performance & async processing
 **Goal:** accept the file landscape, and never block a user on a huge workbook.
 
-**Status:** Format adapters delivered — `.xls` (xlrd), `.xlsb` (pyxlsb),
-and `.ods` (odfpy) read values-only into the standard pipeline with a
-`legacy_format_values_only` warning; all 67 corpus files now parse.
-Remaining: messy-CSV encoding/delimiter sniffing, streaming large-workbook
-path, async parse jobs, browser self-hosted assets (P4).
+**Status:** Formats + CSV sniffing delivered — `.xls/.xlsb/.ods`
+values-only adapters (with `legacy_format_values_only` warning), CSV
+encoding (UTF-8/Latin-1) and delimiter sniffing incl. semicolon locales.
+Remaining: streaming large-workbook path, async parse jobs, browser
+self-hosted assets (P4).
 
 Tasks:
 - Readers for `.xls` (values-only), `.xlsb`, `.ods` behind one adapter
@@ -238,6 +238,12 @@ no corpus file times out. **Depends on:** C0 timings. **Blocks:** P3 automations
 
 ### C5 — Relationships & data modelling
 **Goal:** from sheet-grids to a real relational model the user approves.
+
+**Status:** Scoring v1 delivered — every suggestion carries a `score`
+(formula-key 0.95, name-match 0.9, value-overlap scaled, dropdown-source
+coverage), shown as “% match” in Review; dropdown values found in another
+table's column now suggest a link. Remaining: sheet-splitting proposals,
+composite keys, golden relationship precision/recall set.
 
 Tasks:
 - Excel **Tables (ListObjects)** as authoritative boundaries when present
@@ -281,6 +287,10 @@ benchmark warning category surfaces in UI; zero silent data loss.
 **Depends on:** C1–C3 flags. **Blocks:** customer trust sign-off for C3.
 
 ### C7 — Hardening & release quality
+**Status:** Upload guardrails delivered — server-side size limit
+(`MAX_UPLOAD_MB`, default 100) and uncompressed-workbook cap
+(`MAX_UNCOMPRESSED_MB`, default 500) enforced on parse and re-import
+with 413 responses. Remaining below.
 - Schema versioning + migration path for converted systems
 - Upload guards: size/row/column caps, zip-bomb and timeout protection,
   corrupt/encrypted-file error taxonomy
