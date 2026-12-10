@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { deleteApp, getApp, listApps, newAppId, saveApp } from './localStore';
+import type { LocalApp, LocalColumn } from './localStore';
 
 type SheetResult = {
   sheet_name: string; table_name: string; header_row: number; row_count: number;
   classification?: string; segment_index?: number; range?: string | null;
   chart_count: number; suggested_include: boolean; is_lookup_source?: boolean;
-  columns: { name: string; label: string; type: string; is_pk?: boolean; is_calculated?: boolean; hidden?: boolean; formula?: string | null; formula_status?: string | null; confidence?: number; dropdown_values?: string[] }[];
+  columns: { name: string; label: string; type: string; letter?: string; is_pk?: boolean; is_calculated?: boolean; hidden?: boolean; formula?: string | null; formula_base_row?: number | null; formula_status?: string | null; cached_mismatches?: number; confidence?: number; dropdown_values?: string[] }[];
   preview_rows: Record<string, unknown>[];
+  rows?: Record<string, unknown>[];
 };
 type ConvertResult = {
   filename: string; macro_detected: boolean; macros: string[];
@@ -75,6 +78,25 @@ export default function BrowserConverter() {
   const [blocked, setBlocked] = useState(false);
   const [activeTier, setActiveTier] = useState<Tier | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
+  // --- Browser-local system (P4): persisted in IndexedDB, CRUD on-device ---
+  const recalcResolverRef = useRef<{ resolve: (a: LocalApp) => void; reject: (e: Error) => void } | null>(null);
+  const [localApps, setLocalApps] = useState<LocalApp[]>([]);
+  const [openApp, setOpenApp] = useState<LocalApp | null>(null);
+  const [sysTab, setSysTab] = useState(0);
+  const [appName, setAppName] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<{ table: string; index: number | null } | null>(null);
+  const [formData, setFormData] = useState<Record<string, unknown>>({});
+  const [search, setSearch] = useState('');
+  const [sysMsg, setSysMsg] = useState('');
+
+  const cloneApp = (a: LocalApp): LocalApp => JSON.parse(JSON.stringify(a)) as LocalApp;
+
+  const refreshLocalApps = async () => {
+    try { setLocalApps(await listApps()); } catch { /* IndexedDB unavailable */ }
+  };
+
+  useEffect(() => { void refreshLocalApps(); }, []);
 
   function handleWorkerMessage(e: MessageEvent) {
     const msg = e.data || {};
@@ -89,7 +111,14 @@ export default function BrowserConverter() {
       setParseMs(msg.parseMs);
       setBusy(false);
       setTab(0);
+      setAppName(String(msg.result.filename || '').replace(/\.(xlsx|xlsm|csv)$/i, ''));
       setStage(`Done in ${(msg.parseMs / 1000).toFixed(1)}s — entirely on-device.`);
+    } else if (msg.type === 'recalc-result') {
+      recalcResolverRef.current?.resolve(msg.app as LocalApp);
+      recalcResolverRef.current = null;
+    } else if (msg.type === 'recalc-error') {
+      recalcResolverRef.current?.reject(new Error(msg.message || 'Recalculation failed'));
+      recalcResolverRef.current = null;
     } else if (msg.type === 'error') {
       setError(msg.message);
       setBusy(false);
@@ -191,16 +220,265 @@ export default function BrowserConverter() {
     URL.revokeObjectURL(url);
   };
 
+  const createSystem = async () => {
+    if (!result) return;
+    const included = result.sheets.filter((s) => s.suggested_include);
+    if (!included.length) { setError('No included tables to create — the converter excluded every sheet.'); return; }
+    setCreating(true); setSysMsg('');
+    try {
+      const now = new Date().toISOString();
+      const app: LocalApp = {
+        id: newAppId(),
+        name: appName.trim() || result.filename.replace(/\.(xlsx|xlsm|csv)$/i, ''),
+        source_filename: result.filename,
+        created_at: now, updated_at: now,
+        tables: included.map((s) => ({
+          table_name: s.table_name, sheet_name: s.sheet_name,
+          columns: s.columns as LocalColumn[],
+          relationships: result.relationships.filter((r) => r.from_table === s.table_name),
+        })),
+        rows: Object.fromEntries(included.map((s) => [s.table_name, s.rows ?? s.preview_rows ?? []])),
+      };
+      await saveApp(app);
+      await refreshLocalApps();
+      setOpenApp(app);
+      setSysTab(0); setSearch(''); setEditing(null);
+      setSysMsg(`System “${app.name}” created locally — stored only in this browser.`);
+    } catch (e) {
+      setError(`Could not save the local system: ${String((e as Error).message || e)}`);
+    }
+    setCreating(false);
+  };
+
+  const openLocal = async (id: string) => {
+    const app = await getApp(id);
+    if (app) { setOpenApp(app); setSysTab(0); setSearch(''); setEditing(null); setSysMsg(''); }
+  };
+
+  const removeLocal = async (id: string) => {
+    if (!window.confirm('Delete this locally stored system? This cannot be undone.')) return;
+    await deleteApp(id);
+    if (openApp?.id === id) setOpenApp(null);
+    await refreshLocalApps();
+  };
+
+  const persist = async (next: LocalApp) => {
+    const stamped = { ...next, updated_at: new Date().toISOString() };
+    setOpenApp(stamped);
+    await saveApp(stamped);
+    await refreshLocalApps();
+  };
+
+  const recalcApp = (app: LocalApp): Promise<LocalApp> => new Promise((resolve, reject) => {
+    if (!workerRef.current) { resolve(app); return; }
+    seqRef.current += 1;
+    const id = seqRef.current;
+    recalcResolverRef.current = { resolve, reject };
+    workerRef.current.postMessage({ type: 'recalc', id, app: cloneApp(app) });
+    setTimeout(() => {
+      if (recalcResolverRef.current) { recalcResolverRef.current = null; reject(new Error('Recalculation timed out')); }
+    }, 120000);
+  });
+
+  const saveWithRecalc = async (next: LocalApp) => {
+    setSysMsg('Saving & recalculating…');
+    try {
+      const recalculated = await recalcApp(next);
+      await persist(recalculated);
+      setSysMsg('Saved locally ✓ (calculated fields recalculated)');
+    } catch {
+      await persist(next);
+      setSysMsg('Saved locally ✓ (recalculation unavailable — values kept)');
+    }
+  };
+
+  const fkFor = (table: string, column: string) =>
+    (openApp?.tables.find((t) => t.table_name === table)?.relationships || [])
+      .find((r) => r.from_column === column);
+
+  const startAdd = (table: string) => {
+    const t = openApp?.tables.find((x) => x.table_name === table);
+    const init: Record<string, unknown> = {};
+    for (const c of t?.columns || []) init[c.name] = c.type === 'boolean' ? false : '';
+    setFormData(init);
+    setEditing({ table, index: null });
+  };
+
+  const startEdit = (table: string, index: number) => {
+    const row = openApp?.rows[table]?.[index] || {};
+    setFormData({ ...row });
+    setEditing({ table, index });
+  };
+
+  const saveRecord = async () => {
+    if (!openApp || !editing) return;
+    const table = openApp.tables.find((t) => t.table_name === editing.table);
+    if (!table) return;
+    const existing = editing.index !== null ? (openApp.rows[editing.table]?.[editing.index] || {}) : {};
+    const row: Record<string, unknown> = {};
+    for (const c of table.columns) {
+      if (c.is_calculated) { row[c.name] = existing[c.name] ?? null; continue; }
+      const v = formData[c.name];
+      if (c.type === 'number' || c.type === 'integer') {
+        if (v === '' || v === null || v === undefined) row[c.name] = null;
+        else {
+          const n = Number(v);
+          row[c.name] = Number.isFinite(n) ? (c.type === 'integer' ? Math.trunc(n) : n) : v;
+        }
+      } else if (c.type === 'boolean') {
+        row[c.name] = Boolean(v);
+      } else {
+        row[c.name] = v === '' || v === undefined ? null : v;
+      }
+    }
+    const pk = table.columns.find((c) => c.is_pk);
+    if (pk && row[pk.name] !== null && row[pk.name] !== undefined && row[pk.name] !== '') {
+      const dup = (openApp.rows[editing.table] || []).some(
+        (r, i) => i !== editing.index && String(r[pk.name]) === String(row[pk.name]));
+      if (dup) { setSysMsg(`⚠ Another record already has ${pk.name} = ${fmt(row[pk.name])} — change it and save again.`); return; }
+    }
+    const next = cloneApp(openApp);
+    const rows = [...(next.rows[editing.table] || [])];
+    if (editing.index === null) rows.push(row); else rows[editing.index] = row;
+    next.rows[editing.table] = rows;
+    setEditing(null);
+    await saveWithRecalc(next);
+  };
+
+  const deleteRecord = async (table: string, index: number) => {
+    if (!openApp) return;
+    if (!window.confirm('Delete this record?')) return;
+    const next = cloneApp(openApp);
+    next.rows[table] = (next.rows[table] || []).filter((_, i) => i !== index);
+    await saveWithRecalc(next);
+  };
+
+  const curTable = openApp?.tables[sysTab];
+  const curRows: Record<string, unknown>[] = (curTable && openApp?.rows[curTable.table_name]) || [];
+  const filteredRows = curRows
+    .map((r, i) => ({ r, i }))
+    .filter(({ r }) => !search || Object.values(r).some((v) => String(v ?? '').toLowerCase().includes(search.toLowerCase())));
+
   return (
     <div>
       <header className="topbar">
         <div className="logo">X→S</div>
-        <div className="brand">Sheet To WebApp<small>Browser Converter · Pyodide / WASM prototype — no server involved</small></div>
+        <div className="brand">Sheet To WebApp<small>Browser Converter · convert, create & edit locally — no server involved</small></div>
         <div className="spacer" />
         <a className="btn small" href="#/" onClick={() => { window.location.hash = ''; }}>← Back to app</a>
       </header>
 
       <main className="wrap">
+        {openApp ? (
+          <>
+            <div className="card mb">
+              <div className="rowflex">
+                <button className="btn small" onClick={() => { setOpenApp(null); setEditing(null); }}>← All local systems</button>
+                <h2 style={{ margin: 0, flex: 1 }}>{openApp.name}</h2>
+                <span className="pill ok">stored locally · IndexedDB</span>
+              </div>
+              <p className="meta mt">From <span className="mono">{openApp.source_filename}</span> · created {new Date(openApp.created_at).toLocaleString()} · updated {new Date(openApp.updated_at).toLocaleString()}. Everything stays in this browser — no server involved.</p>
+              {sysMsg && <div className="meta mt" role="status">{sysMsg}</div>}
+            </div>
+
+            <div className="tabs">
+              {openApp.tables.map((t, i) => (
+                <button key={t.table_name + i} className={`tab ${i === sysTab ? 'active' : ''}`} onClick={() => { setSysTab(i); setEditing(null); setSearch(''); }}>
+                  {t.sheet_name} <span className="meta">({(openApp.rows[t.table_name] || []).length} rows)</span>
+                </button>
+              ))}
+            </div>
+
+            {curTable && (
+              <div className="card">
+                <div className="rowflex mb">
+                  <input className="input" style={{ maxWidth: 320 }} placeholder={`Search ${curTable.sheet_name}…`}
+                    value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search records" />
+                  <button className="btn primary" onClick={() => startAdd(curTable.table_name)}>＋ Add record</button>
+                  <span className="meta">Showing {Math.min(100, filteredRows.length)} of {filteredRows.length} matching record(s)</span>
+                </div>
+                <div className="tablewrap">
+                  <table className="data">
+                    <thead><tr>
+                      {curTable.columns.filter((c) => !c.hidden).map((c) => (
+                        <th key={c.name}>{c.label || c.name}{c.is_calculated ? ' ƒx' : ''}{c.is_pk ? ' 🔑' : ''}</th>
+                      ))}
+                      <th>Actions</th>
+                    </tr></thead>
+                    <tbody>
+                      {filteredRows.slice(0, 100).map(({ r, i }) => (
+                        <tr key={i}>
+                          {curTable.columns.filter((c) => !c.hidden).map((c) => <td key={c.name}>{fmt(r[c.name])}</td>)}
+                          <td>
+                            <button className="btn small" onClick={() => startEdit(curTable.table_name, i)}>Edit</button>{' '}
+                            <button className="btn small danger-ghost" onClick={() => void deleteRecord(curTable.table_name, i)}>Delete</button>
+                          </td>
+                        </tr>
+                      ))}
+                      {filteredRows.length === 0 && (
+                        <tr><td colSpan={curTable.columns.length + 1} className="meta">No records{search ? ' match your search' : ' yet — add one above'}.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                {filteredRows.length > 100 && <p className="meta mt">Only the first 100 matching records are shown — narrow the search to see others. All records are stored and searchable.</p>}
+              </div>
+            )}
+
+            {editing && curTable && (
+              <div className="modal-back" onClick={() => setEditing(null)}>
+                <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Record form">
+                  <h3>{editing.index === null ? 'Add record' : 'Edit record'} — {curTable.sheet_name}</h3>
+                  <p className="modal-sub">Calculated fields (ƒx) update automatically when you save.</p>
+                  {curTable.columns.filter((c) => !c.hidden).map((c) => {
+                    const fk = fkFor(curTable.table_name, c.name);
+                    const fkValues = fk
+                      ? [...new Set((openApp.rows[fk.to_table] || []).map((r) => r[fk.to_column]).filter((v) => v !== null && v !== undefined))]
+                      : [];
+                    return (
+                      <div className="field" key={c.name}>
+                        <label>{c.label || c.name}{c.is_pk ? ' 🔑 key' : ''}{c.is_calculated ? ' ƒx calculated' : ''}</label>
+                        {c.is_calculated ? (
+                          <>
+                            <input className="input" disabled value={fmt(formData[c.name])} />
+                            <div className="meta"><code className="formula">{c.formula}</code>{formulaStatusText(c.formula_status) && <span> — {formulaStatusText(c.formula_status)}</span>}</div>
+                          </>
+                        ) : fk ? (
+                          <select className="input" value={String(formData[c.name] ?? '')}
+                            onChange={(e) => setFormData((p) => ({ ...p, [c.name]: e.target.value }))}>
+                            <option value="">—</option>
+                            {fkValues.map((v) => <option key={String(v)} value={String(v)}>{fmt(v)}</option>)}
+                          </select>
+                        ) : c.type === 'enum' ? (
+                          <select className="input" value={String(formData[c.name] ?? '')}
+                            onChange={(e) => setFormData((p) => ({ ...p, [c.name]: e.target.value }))}>
+                            <option value="">—</option>
+                            {(c.dropdown_values || []).map((v) => <option key={v} value={v}>{v}</option>)}
+                          </select>
+                        ) : c.type === 'boolean' ? (
+                          <input type="checkbox" checked={Boolean(formData[c.name])}
+                            onChange={(e) => setFormData((p) => ({ ...p, [c.name]: e.target.checked }))} />
+                        ) : c.type === 'date' ? (
+                          <input className="input" type="date" value={String(formData[c.name] ?? '').slice(0, 10)}
+                            onChange={(e) => setFormData((p) => ({ ...p, [c.name]: e.target.value }))} />
+                        ) : (
+                          <input className="input" type={c.type === 'number' || c.type === 'integer' ? 'number' : 'text'}
+                            value={formData[c.name] === null || formData[c.name] === undefined ? '' : String(formData[c.name])}
+                            onChange={(e) => setFormData((p) => ({ ...p, [c.name]: e.target.value }))} />
+                        )}
+                      </div>
+                    );
+                  })}
+                  <div className="modal-foot rowflex">
+                    <button className="btn primary" onClick={() => void saveRecord()}>Save record</button>
+                    <button className="btn" onClick={() => setEditing(null)}>Cancel</button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
         <div className="hero">
           <h1>Convert Excel entirely in your browser</h1>
           <p>The same deterministic converter that powers the server app — <span className="mono">excel_engine.py</span> + <span className="mono">formula.py</span> — running as WebAssembly in a tab worker. Your file is never uploaded anywhere.</p>
@@ -260,6 +538,23 @@ export default function BrowserConverter() {
             {busy ? 'Working…' : ready ? 'Choose a file to convert' : 'Waiting for runtime…'}
           </button>
         </div>
+
+        {localApps.length > 0 && (
+          <div className="card mb">
+            <h3 style={{ marginTop: 0 }}>Systems stored in this browser</h3>
+            <p className="meta mb">Created from earlier conversions — stored on-device in IndexedDB. Open one to keep working, or delete it to free space.</p>
+            {localApps.map((a) => (
+              <div key={a.id} className="rowflex mb">
+                <span style={{ flex: 1 }}>
+                  <b>{a.name}</b>{' '}
+                  <span className="meta">· {a.source_filename} · {a.tables.length} table(s) · {Object.values(a.rows).reduce((n, rs) => n + rs.length, 0).toLocaleString()} records · {new Date(a.created_at).toLocaleString()}</span>
+                </span>
+                <button className="btn small primary" onClick={() => void openLocal(a.id)}>Open</button>
+                <button className="btn small danger-ghost" onClick={() => void removeLocal(a.id)}>Delete</button>
+              </div>
+            ))}
+          </div>
+        )}
 
         {pendingFile && (
           <div className="card confirm-panel mb" role="alert">
@@ -390,9 +685,16 @@ export default function BrowserConverter() {
             )}
 
             <div className="rowflex mt">
-              <button className="btn primary" onClick={downloadJson}>⬇ Download schema JSON</button>
-              <span className="meta">Prototype scope: conversion + detection only. Browser-local persistence/CRUD is the next step if this validates.</span>
+              <input className="input" style={{ maxWidth: 280 }} value={appName} placeholder="System name"
+                onChange={(e) => setAppName(e.target.value)} aria-label="System name" />
+              <button className="btn primary" disabled={creating} onClick={() => void createSystem()}>
+                {creating ? 'Creating…' : 'Create system in this browser'}
+              </button>
+              <button className="btn" onClick={downloadJson}>⬇ Download schema JSON</button>
+              <span className="meta">The system is stored only in this browser (IndexedDB) — open it here to add, edit and delete records with recalculation. For accounts, sharing and multi-device access, use the server converter.</span>
             </div>
+          </>
+        )}
           </>
         )}
       </main>

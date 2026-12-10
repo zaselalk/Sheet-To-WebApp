@@ -55,6 +55,7 @@ def _convert(data_bytes, filename):
     for s in parsed['sheets']:
         item = {k: v for k, v in s.items() if k != 'rows'}
         item['preview_rows'] = s['rows'][:20]
+        item['rows'] = s['rows']  # full rows: needed to create a local system
         sheets.append(item)
     return _json.dumps({
         'filename': parsed['filename'],
@@ -65,6 +66,50 @@ def _convert(data_bytes, filename):
         'split_proposals': parsed.get('split_proposals', []),
         'warnings': parsed.get('warnings', []),
     }, default=str)
+
+def _recalc(app):
+    # Re-evaluate calculated columns for every row of a locally stored
+    # system (mirrors the server runtime in main.py). Iterative passes so
+    # chained calculated columns settle.
+    import ets_core.formula as _fx
+    tables_ctx = {}
+    for t in app['tables']:
+        calc_cols = [c for c in t['columns'] if c.get('is_calculated') and c.get('formula') and c.get('letter')]
+        base = next((c.get('formula_base_row') or 2 for c in calc_cols), 2)
+        rows_ctx = []
+        for idx, raw in enumerate(app['rows'].get(t['table_name'], [])):
+            rows_ctx.append({
+                'by_letter': {c['letter']: raw.get(c['name']) for c in t['columns'] if c.get('letter')},
+                'excel_row': base + idx,
+                'formulas_by_letter': {c['letter']: c['formula'] for c in calc_cols},
+            })
+        tables_ctx[t['sheet_name']] = rows_ctx
+    for _pass in range(3):
+        changed = False
+        for t in app['tables']:
+            calc_cols = [c for c in t['columns'] if c.get('is_calculated') and c.get('formula') and c.get('letter')]
+            if not calc_cols:
+                continue
+            rows_ctx = tables_ctx[t['sheet_name']]
+            for idx, raw in enumerate(app['rows'].get(t['table_name'], [])):
+                for c in calc_cols:
+                    base_row = int(c.get('formula_base_row') or 2)
+                    ctx = {
+                        'by_letter': rows_ctx[idx]['by_letter'],
+                        'formulas_by_letter': rows_ctx[idx]['formulas_by_letter'],
+                        'base_row': base_row,
+                        'current_excel_row': base_row + idx,
+                        'current_table': t['sheet_name'],
+                        'tables': tables_ctx,
+                    }
+                    v = _fx.first_scalar(_fx.evaluate(c['formula'], ctx))
+                    if v is not None and v != raw.get(c['name']):
+                        raw[c['name']] = v
+                        rows_ctx[idx]['by_letter'][c['letter']] = v
+                        changed = True
+        if not changed:
+            break
+    return app
 `);
     progress('ready', 'Converter ready — it runs entirely in this tab.');
     return pyodide;
@@ -78,6 +123,21 @@ init().catch((e) => {
 
 self.onmessage = async (event) => {
   const msg = event.data || {};
+  if (msg.type === 'recalc') {
+    const { id, app } = msg;
+    try {
+      const py = await init();
+      py.FS.writeFile('/tmp/app.json', JSON.stringify(app));
+      const json = py.runPython(`
+import json as _json2
+_json2.dumps(_recalc(_json2.load(open('/tmp/app.json'))))
+`);
+      postMessage({ type: 'recalc-result', id, app: JSON.parse(json) });
+    } catch (e) {
+      postMessage({ type: 'recalc-error', id, message: String((e && e.message) || e) });
+    }
+    return;
+  }
   if (msg.type !== 'parse') return;
   const { id, filename, buffer } = msg;
   try {

@@ -109,7 +109,7 @@ Review (`cached_mismatches`, C6) — never a silent empty.
 | P1 | Daily-use views (saved views, Kanban, Calendar, trash, timestamps) | M | ⬜ Planned |
 | P2 | Collaboration & control (comments, history, shares, staging) | L | ⬜ Planned |
 | P3 | Automation & publishing (automations, attachments, embed, API) | L | ⬜ Planned |
-| P4 | Browser-local edition (offline assets, IndexedDB persistence, PWA) | M–L | ⬜ Planned (prototype done) |
+| P4 | Browser-local edition (offline assets, IndexedDB persistence, PWA) | M–L | 🔨 Step 1 done (local systems + CRUD + recalc); offline/PWA next |
 
 ### Track C — Platform & open source
 
@@ -395,6 +395,14 @@ staging diff matches a dry-run re-import exactly.
 **Depends on:** C4 jobs, P2 permissions.
 
 ### P4 — Browser-local edition
+**Status:** Step 1 delivered — browser conversions now create real local
+systems: full rows come back from the WASM worker, the system is saved
+on-device (IndexedDB via `frontend/src/localStore.ts`), listed under
+“Systems stored in this browser”, and opens into a working local app
+(table tabs, search, add/edit/delete records, FK/enum pickers, PK
+duplicate check). Saves trigger recalculation of calculated fields in the
+worker (`_recalc`, iterative passes for chained columns). Remaining:
+self-hosted Pyodide assets (true offline), PWA shell, optional sync.
 - Self-host Pyodide runtime + openpyxl wheel (true offline, no CDN)
 - IndexedDB persistence: converted systems, records, Recalculation (reuse the
   extracted pure compute core), re-import — all on-device
