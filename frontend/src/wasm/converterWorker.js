@@ -62,6 +62,7 @@ def _convert(data_bytes, filename):
         'macros': parsed['macros'],
         'sheets': sheets,
         'relationships': parsed['relationships'],
+        'split_proposals': parsed.get('split_proposals', []),
         'warnings': parsed.get('warnings', []),
     }, default=str)
 `);

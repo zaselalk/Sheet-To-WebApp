@@ -22,7 +22,7 @@ from . import formula as fx
 from .config import (APP_NAME, DATABASE_URL, INITIAL_ADMIN_EMAIL,
                      INITIAL_ADMIN_NAME, INITIAL_ADMIN_PASSWORD, MODE,
                      SEED_FILE, STANDALONE)
-from .excel_engine import parse_workbook
+from .excel_engine import parse_workbook, slugify
 from .exporter import export_app_zip
 from .models import App, AppMember, AppTable, Base, DraftParse, Record, User
 from .security import create_token, decode_token, hash_password, verify_password
@@ -395,6 +395,7 @@ async def parse_upload(file: UploadFile = File(...), user: User = Depends(curren
     return {"draft_id": draft.id, "filename": parsed["filename"],
             "macro_detected": parsed["macro_detected"], "macros": parsed["macros"],
             "sheets": sheets, "relationships": parsed["relationships"],
+            "split_proposals": parsed.get("split_proposals", []),
             "warnings": parsed.get("warnings", [])}
 
 
@@ -421,6 +422,56 @@ def create_from_draft(body: dict, user: User = Depends(current_user), db: Sessio
     if not included_tables:
         raise HTTPException(400, "Select at least one sheet to create the system from")
 
+    # Apply accepted split proposals (C5): extract a repeated entity group
+    # (key + functionally-determined descriptors) into its own table.
+    rows_by_table: dict[str, list[dict]] = {
+        tname: [dict(r) for r in (draft.rows.get(tname) or [])] for tname in included_tables
+    }
+    for prop in body.get("split_proposals") or []:
+        src_name = prop.get("source_table")
+        key_name = prop.get("key_column")
+        descs = prop.get("descriptor_columns") or []
+        src_sheet = next((s for s in final_sheets if s.get("table_name") == src_name), None)
+        if not src_sheet or src_name not in included_tables or not key_name or not descs:
+            continue
+        src_cols = {c["name"]: c for c in (src_sheet.get("columns") or [])}
+        if key_name not in src_cols or any(d not in src_cols for d in descs):
+            continue
+        entity_rows: list[dict] = []
+        seen_keys: set[str] = set()
+        for r in rows_by_table.get(src_name, []):
+            kv = r.get(key_name)
+            if kv is None or str(kv) in seen_keys:
+                continue
+            seen_keys.add(str(kv))
+            entity_rows.append({key_name: kv, **{d: r.get(d) for d in descs}})
+        for r in rows_by_table.get(src_name, []):
+            for d in descs:
+                r.pop(d, None)
+        src_sheet["columns"] = [c for c in src_sheet["columns"] if c["name"] not in descs]
+        entity_table = prop.get("entity_table") or slugify(key_name)
+        base_et, n_et = entity_table, 2
+        while entity_table in included_tables or entity_table in rows_by_table:
+            entity_table = f"{base_et}_{n_et}"
+            n_et += 1
+        entity_cols = []
+        for cname in [key_name, *descs]:
+            cc = dict(src_cols[cname])
+            cc["is_pk"] = cname == key_name
+            entity_cols.append(cc)
+        final_sheets.append({
+            "sheet_name": src_sheet.get("sheet_name", src_name),
+            "table_name": entity_table, "columns": entity_cols,
+            "suggested_include": True,
+        })
+        included_tables.add(entity_table)
+        rows_by_table[entity_table] = entity_rows
+        final_rels.append({
+            "from_table": src_name, "from_column": key_name,
+            "to_table": entity_table, "to_column": key_name,
+            "reason": "Split proposal accepted in Review", "score": 1.0,
+        })
+
     the_app = App(owner_id=user.id, name=name, source_filename=draft.filename,
                   macro_detected=bool(schema.get("macro_detected")))
     db.add(the_app)
@@ -440,7 +491,7 @@ def create_from_draft(body: dict, user: User = Depends(current_user), db: Sessio
         tables_by_name[t.table_name] = t
 
     for tname, t in tables_by_name.items():
-        for raw in (draft.rows.get(tname) or []):
+        for raw in (rows_by_table.get(tname) or []):
             data = cast_row(dict(raw), t, strict=False)
             # keep formula-evaluated values from import; cast_row skips calculated cols,
             # so merge them back from the parsed row

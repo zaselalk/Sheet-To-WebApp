@@ -860,6 +860,95 @@ def _parse_legacy_values(data: bytes, filename: str, macros: list[str]) -> dict[
     return result
 
 
+def _split_proposals(sheets: list[dict]) -> list[dict]:
+    """Propose splitting denormalised sheets: a repeated key column that
+    functionally determines 2+ descriptor columns suggests an entity table."""
+    proposals = []
+    existing_names = {s["table_name"] for s in sheets}
+    for s in sheets:
+        if not s.get("suggested_include", True):
+            continue
+        rows = s.get("rows") or []
+        cols = s.get("columns") or []
+        if len(rows) < 8 or len(cols) < 6:
+            continue
+        best = None
+        for key_col in cols:
+            kname = key_col["name"]
+            kvals = [r.get(kname) for r in rows if r.get(kname) is not None]
+            if len(kvals) < 0.9 * len(rows):
+                continue
+            distinct = len(set(map(str, kvals)))
+            if distinct < 2 or distinct > len(rows) * 0.5:
+                continue
+            descriptors = []
+            for dc in cols:
+                dname = dc["name"]
+                if dname == kname:
+                    continue
+                mapping: dict[str, str] = {}
+                covered = 0
+                ok = True
+                for r in rows:
+                    k, v = r.get(kname), r.get(dname)
+                    if k is None or v is None:
+                        continue
+                    covered += 1
+                    ks = str(k)
+                    if ks in mapping and mapping[ks] != str(v):
+                        ok = False
+                        break
+                    mapping[ks] = str(v)
+                if ok and covered >= 0.9 * len(rows):
+                    descriptors.append(dname)
+            if len(descriptors) >= 2 and len(descriptors) + 1 < len(cols):
+                if best is None or len(descriptors) > len(best["descriptor_columns"]):
+                    stem = re.sub(r"(_?name|_?id|_?code)$", "", slugify(kname)).strip("_") or slugify(kname)
+                    entity = stem or "entity"
+                    base, n = entity, 2
+                    while entity in existing_names:
+                        entity = f"{base}_{n}"
+                        n += 1
+                    best = {
+                        "source_table": s["table_name"],
+                        "entity_table": entity,
+                        "key_column": kname,
+                        "descriptor_columns": descriptors,
+                        "estimated_rows": distinct,
+                        "score": round(min(0.95, 0.5 + 0.1 * len(descriptors)), 2),
+                    }
+        if best:
+            proposals.append(best)
+            existing_names.add(best["entity_table"])
+    return proposals
+
+
+def _composite_key_candidates(columns: list[dict], rows: list[dict]) -> list[list[str]]:
+    """First pair of columns that is jointly unique but neither alone is."""
+    if not (10 <= len(rows) <= 5000) or len(columns) < 3:
+        return []
+    names = [c["name"] for c in columns[:8]]
+
+    def _vals(name):
+        return [r.get(name) for r in rows]
+
+    def _all_unique(vals):
+        nn = [v for v in vals if v is not None]
+        return len(nn) == len(rows) and len(set(map(str, nn))) == len(nn)
+
+    alone = {n: _all_unique(_vals(n)) for n in names}
+    for i in range(len(names)):
+        for j in range(i + 1, len(names)):
+            a, b = names[i], names[j]
+            if alone.get(a) or alone.get(b):
+                continue
+            pairs = [(str(r.get(a)), str(r.get(b))) for r in rows
+                     if r.get(a) is not None and r.get(b) is not None]
+            if len(pairs) >= 0.95 * len(rows) and len(set(pairs)) == len(pairs):
+                return [[a, b]]
+    return []
+
+
 def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]:
     macros = detect_macros(data)
     if filename.lower().endswith(".csv"):
@@ -1231,6 +1320,7 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                 not rs["is_lookup_source"] and not is_junk_sheet
                 and (classification not in ("notes", "form") or converted_form)
             ),
+            "composite_key_candidates": _composite_key_candidates(columns, rows),
             "is_lookup_source": rs["is_lookup_source"],
         })
 
@@ -1241,6 +1331,7 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
         "macros": macros,
         "sheets": sheets_out,
         "relationships": relationships,
+        "split_proposals": _split_proposals(sheets_out),
         "warnings": _build_warnings(sheets_out, macros),
     }
 
@@ -1292,7 +1383,8 @@ def _parse_csv(data: bytes, filename: str, macros: list[str]) -> dict[str, Any]:
              "columns": columns, "rows": rows, "row_count": len(rows),
              "chart_count": 0, "suggested_include": True, "is_lookup_source": False}
     return {"filename": filename, "macro_detected": bool(macros), "macros": macros,
-            "sheets": [sheet], "relationships": [], "warnings": _build_warnings([sheet], macros)}
+            "sheets": [sheet], "relationships": [], "split_proposals": [],
+            "warnings": _build_warnings([sheet], macros)}
 
 
 def _singular(name: str) -> str:

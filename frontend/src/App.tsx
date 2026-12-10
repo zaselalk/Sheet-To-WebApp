@@ -21,9 +21,10 @@ type AppDef = {
   macro_detected: boolean; created_at: string; tables: TableDef[];
 };
 type ParseWarning = { code: string; severity: string; sheet?: string; column?: string; message: string };
+type SplitProposal = { source_table: string; entity_table: string; key_column: string; descriptor_columns: string[]; estimated_rows: number; score?: number };
 type Draft = {
   draft_id: string; filename: string; macro_detected: boolean; macros: string[];
-  sheets: TableDef[]; relationships: Rel[]; warnings?: ParseWarning[];
+  sheets: TableDef[]; relationships: Rel[]; warnings?: ParseWarning[]; split_proposals?: SplitProposal[];
 };
 
 const tokenKey = 'ets_token';
@@ -342,6 +343,7 @@ function Review({ draft, onCancel, onCreated, setError }: {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [overrides, setOverrides] = useState<Record<string, string>>({});
+  const [acceptedSplits, setAcceptedSplits] = useState<Record<string, boolean>>({});
 
   const sheet = sheets[tab];
   const dupSheetNames = new Set(
@@ -379,6 +381,7 @@ function Review({ draft, onCancel, onCreated, setError }: {
         draft_id: draft.draft_id, app_name: appName,
         sheets: sheets.map((s) => ({ ...s, preview_rows: undefined, classification_override: overrides[s.table_name] || undefined })),
         relationships: rels.filter((r) => r.include),
+        split_proposals: (draft.split_proposals || []).filter((p) => acceptedSplits[p.source_table]),
       };
       const a = await api('/api/apps/from-draft', { method: 'POST', body: JSON.stringify(payload) });
       onCreated(a as never);
@@ -511,6 +514,20 @@ function Review({ draft, onCancel, onCreated, setError }: {
             </label>
           ))}
           <p className="meta">Linked fields get dropdown pickers in forms instead of free-text boxes.</p>
+        </div>
+      )}
+
+      {draft.split_proposals && draft.split_proposals.length > 0 && (
+        <div className="card mb">
+          <h3 style={{ marginTop: 0 }}>Suggested table splits</h3>
+          <p className="meta mb">These columns repeat per row but are really a separate entity — tick to split them into their own table (deduplicated) with a link from the main table.</p>
+          {draft.split_proposals.map((p) => (
+            <label key={p.source_table} className="rowflex mb" style={{ fontSize: 14 }}>
+              <input type="checkbox" checked={!!acceptedSplits[p.source_table]}
+                onChange={(e) => setAcceptedSplits((prev) => ({ ...prev, [p.source_table]: e.target.checked }))} />
+              <span>Split <span className="mono">{[p.key_column, ...p.descriptor_columns].join(', ')}</span> out of <span className="mono">{p.source_table}</span> into <span className="mono">{p.entity_table}</span> (~{p.estimated_rows} unique rows)</span>
+            </label>
+          ))}
         </div>
       )}
 

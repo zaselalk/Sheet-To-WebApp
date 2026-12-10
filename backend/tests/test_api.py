@@ -160,6 +160,39 @@ def test_classification_override_ignore_excludes_sheet(owner):
     assert {t["table_name"] for t in r.json()["tables"]} == {"suppliers"}
 
 
+def test_split_proposal_applied_on_create(owner):
+    import io as _io
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["Client Name", "Client Region", "Industry", "Project Name", "Start Date", "Contract Value"])
+    for i in range(8):
+        ws.append(["Acme", "EU", "Retail", f"P{i + 1}", f"2026-0{i + 1}-01", 100 * (i + 1)])
+    for i in range(4):
+        ws.append(["Globex", "US", "Tech", f"P{i + 9}", f"2026-{i + 1:02d}-01", 50 * (i + 1)])
+    buf = _io.BytesIO()
+    wb.save(buf)
+    r = client.post("/api/parse", headers=auth_headers(owner["token"]),
+                    files={"file": ("projects.xlsx", buf.getvalue())})
+    assert r.status_code == 200, r.text
+    draft = r.json()
+    proposals = draft.get("split_proposals") or []
+    assert proposals and proposals[0]["entity_table"] == "client"
+    r = client.post("/api/apps/from-draft", headers=auth_headers(owner["token"]), json={
+        "draft_id": draft["draft_id"], "app_name": "Split Test",
+        "sheets": draft["sheets"], "relationships": draft["relationships"],
+        "split_proposals": proposals})
+    assert r.status_code == 200, r.text
+    tables = {t["table_name"]: t for t in r.json()["tables"]}
+    assert "client" in tables
+    assert [c["name"] for c in tables["client"]["columns"]] == ["Client Name", "Client Region", "Industry"]
+    source_cols = [c["name"] for c in next(t for t in tables.values() if t["table_name"] != "client")["columns"]]
+    assert "Client Region" not in source_cols
+    app_id = r.json()["id"]
+    r = client.get(f"/api/apps/{app_id}/tables/client/records", headers=auth_headers(owner["token"]))
+    assert r.json()["total"] == 2
+
+
 def test_dashboard_chart_sums_measure_per_group(made_app):
     made, token = made_app
     r = client.get(f"/api/apps/{made['id']}/dashboard", headers=auth_headers(token))

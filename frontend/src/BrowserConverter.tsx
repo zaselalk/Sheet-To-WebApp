@@ -11,6 +11,7 @@ type ConvertResult = {
   filename: string; macro_detected: boolean; macros: string[];
   sheets: SheetResult[];
   relationships: { from_table: string; from_column: string; to_table: string; to_column: string; reason?: string }[];
+  split_proposals?: { source_table: string; entity_table: string; key_column: string; descriptor_columns: string[]; estimated_rows: number }[];
   warnings?: { code: string; severity: string; message: string }[];
 };
 
@@ -355,6 +356,19 @@ export default function BrowserConverter() {
                   <div key={i} className="rowflex mb">
                     <span className="mono">{r.from_table}.{r.from_column}</span> → <span className="mono">{r.to_table}.{r.to_column}</span>
                     <span className="meta">{r.reason}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {result.split_proposals && result.split_proposals.length > 0 && (
+              <div className="card mt">
+                <h3 style={{ marginTop: 0 }}>Suggested table splits</h3>
+                <p className="meta mb">Repeated entity columns that would become their own table in the full system (Review screen):</p>
+                {result.split_proposals.map((p, i) => (
+                  <div key={i} className="rowflex mb">
+                    <span className="mono">{[p.key_column, ...p.descriptor_columns].join(', ')}</span>
+                    <span className="meta">→ {p.entity_table} (~{p.estimated_rows} unique rows) from {p.source_table}</span>
                   </div>
                 ))}
               </div>

@@ -203,6 +203,24 @@ def test_structured_references():
     assert sheet["rows"][1]["total"] == 20
 
 
+def test_split_proposal_and_composite_key():
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["Client Name", "Client Region", "Industry", "Project Name", "Start Date", "Contract Value"])
+    for i in range(8):
+        ws.append(["Acme", "EU", "Retail", f"P{i + 1}", f"2026-0{i + 1}-01", 100 * (i + 1)])
+    for i in range(4):
+        ws.append(["Globex", "US", "Tech", f"P{i + 9}", f"2026-{i + 1:02d}-01", 50 * (i + 1)])
+    parsed = _parse_wb(wb)
+    assert parsed["split_proposals"]
+    prop = parsed["split_proposals"][0]
+    assert prop["key_column"] == "Client Name"
+    assert prop["descriptor_columns"] == ["Client Region", "Industry"]
+    assert prop["entity_table"] == "client"
+    assert prop["estimated_rows"] == 2
+
+
 def test_sumproduct_textjoin_rank_and_conditional_aggs():
     rows = [
         {"by_letter": {"A": "x", "B": 2, "C": 10}, "excel_row": 2, "formulas_by_letter": {}},
