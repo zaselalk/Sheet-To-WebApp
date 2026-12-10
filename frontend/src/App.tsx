@@ -20,9 +20,10 @@ type AppDef = {
   id: number; name: string; source_filename: string; role: string;
   macro_detected: boolean; created_at: string; tables: TableDef[];
 };
+type ParseWarning = { code: string; severity: string; sheet?: string; column?: string; message: string };
 type Draft = {
   draft_id: string; filename: string; macro_detected: boolean; macros: string[];
-  sheets: TableDef[]; relationships: Rel[];
+  sheets: TableDef[]; relationships: Rel[]; warnings?: ParseWarning[];
 };
 
 const tokenKey = 'ets_token';
@@ -381,6 +382,21 @@ function Review({ draft, onCancel, onCreated, setError }: {
       {err && <div className="err mb">{err}</div>}
       {draft.macro_detected && (
         <div className="warnbox mb">⚠ This workbook contains macros (VBA: <span className="mono">{draft.macros.join(', ')}</span>). Macros aren't executed — replace them with calculated fields and form rules. Everything else converts normally.</div>
+      )}
+      {draft.warnings && draft.warnings.length > 0 && (
+        <div className="card mb">
+          <h3 style={{ marginTop: 0 }}>Parse notes ({draft.warnings.length})</h3>
+          <p className="meta mb">Everything the converter flagged while reading this file — excluded sheets, low-confidence columns, and formulas it could only partially recalculate.</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 7, maxHeight: 270, overflow: 'auto' }}>
+            {draft.warnings.slice(0, 30).map((w, i) => (
+              <div key={i} className="rowflex">
+                <span className={`pill ${w.severity === 'warning' ? 'warn' : 'ok'}`}>{w.code}</span>
+                <span className="meta" style={{ flex: 1 }}>{w.message}</span>
+              </div>
+            ))}
+            {draft.warnings.length > 30 && <div className="meta">…and {draft.warnings.length - 30} more</div>}
+          </div>
+        </div>
       )}
 
       <div className="card mb">

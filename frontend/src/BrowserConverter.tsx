@@ -11,6 +11,7 @@ type ConvertResult = {
   filename: string; macro_detected: boolean; macros: string[];
   sheets: SheetResult[];
   relationships: { from_table: string; from_column: string; to_table: string; to_column: string; reason?: string }[];
+  warnings?: { code: string; severity: string; message: string }[];
 };
 
 function fmt(v: unknown): string {
@@ -356,6 +357,21 @@ export default function BrowserConverter() {
                     <span className="meta">{r.reason}</span>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {result.warnings && result.warnings.length > 0 && (
+              <div className="card mt">
+                <h3 style={{ marginTop: 0 }}>Parse notes ({result.warnings.length})</h3>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 7, maxHeight: 240, overflow: 'auto' }}>
+                  {result.warnings.slice(0, 20).map((w, i) => (
+                    <div key={i} className="rowflex">
+                      <span className={`pill ${w.severity === 'warning' ? 'warn' : 'ok'}`}>{w.code}</span>
+                      <span className="meta" style={{ flex: 1 }}>{w.message}</span>
+                    </div>
+                  ))}
+                  {result.warnings.length > 20 && <div className="meta">…and {result.warnings.length - 20} more</div>}
+                </div>
               </div>
             )}
 

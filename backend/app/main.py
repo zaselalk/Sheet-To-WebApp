@@ -374,7 +374,8 @@ async def parse_upload(file: UploadFile = File(...), user: User = Depends(curren
                        "preview_rows": s["rows"][:20]})
     return {"draft_id": draft.id, "filename": parsed["filename"],
             "macro_detected": parsed["macro_detected"], "macros": parsed["macros"],
-            "sheets": sheets, "relationships": parsed["relationships"]}
+            "sheets": sheets, "relationships": parsed["relationships"],
+            "warnings": parsed.get("warnings", [])}
 
 
 @app.post("/api/apps/from-draft")

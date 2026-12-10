@@ -73,7 +73,7 @@ Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 | C3 | Formula engine v2 (incl. cached-value fallback) | L | ⬜ Next |
 | C4 | Formats, performance & async processing | L | ⬜ Planned |
 | C5 | Relationships & data modelling | M | ⬜ Planned |
-| C6 | Diagnostics & trust UX in Review | M | ⬜ Planned |
+| C6 | Diagnostics & trust UX in Review | M | 🔨 v1 done (warnings API + UI) |
 | C7 | Hardening & release quality | M | ⬜ Planned |
 
 ### Track B — Product experience
@@ -251,6 +251,13 @@ no regression to C0 golden scores. **Depends on:** C1, C2.
 
 ### C6 — Diagnostics & trust UX
 **Goal:** every heuristic decision is visible and correctable.
+
+**Status:** v1 delivered — `warnings[]` in the parse payload (macros,
+sheet classification/exclusion, hidden columns, low-confidence columns,
+cached-fallback and unsupported-formula columns) rendered as a Parse Notes
+panel in Review and the browser converter. Remaining: mismatch
+highlighting vs Excel cached values, sheet-classification override, bulk
+fixes, formula trace (with P1).
 
 Tasks:
 - Parse report in the draft payload: `warnings[]` with codes (unsupported

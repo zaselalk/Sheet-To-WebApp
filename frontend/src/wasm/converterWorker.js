@@ -59,6 +59,7 @@ def _convert(data_bytes, filename):
         'macros': parsed['macros'],
         'sheets': sheets,
         'relationships': parsed['relationships'],
+        'warnings': parsed.get('warnings', []),
     }, default=str)
 `);
     progress('ready', 'Converter ready — it runs entirely in this tab.');

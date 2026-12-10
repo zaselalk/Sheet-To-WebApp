@@ -368,6 +368,20 @@ def test_cached_value_fallback_and_unsupported_status():
     assert col["formula_status"] == "unsupported"  # one cell still unresolvable
 
 
+def test_parse_warnings_report():
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["id", "score", "calc"])
+    ws.append([1, 10, "=NETWORKDAYS(A2,A2)"])
+    ws.append([2, "abc", "=NETWORKDAYS(A3,A3)"])
+    ws.append([3, 30, "=NETWORKDAYS(A4,A4)"])
+    parsed = _parse_wb(wb)
+    codes = {w["code"] for w in parsed["warnings"]}
+    assert "low_confidence" in codes
+    assert "unsupported_formula" in codes
+
+
 def test_number_format_date_signal():
     from openpyxl import Workbook
     wb = Workbook()

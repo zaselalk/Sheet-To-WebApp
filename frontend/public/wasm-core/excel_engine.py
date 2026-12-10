@@ -609,6 +609,59 @@ def _split_horizontal_blocks(ws, blocks: list[dict], entries_by_row: dict) -> li
     return out
 
 
+def _build_warnings(sheets: list[dict], macros: list[str]) -> list[dict]:
+    """Diagnostics for the Review screen (C6): every heuristic decision that
+    dropped, excluded, or fell back on something is reported here."""
+    warnings: list[dict] = []
+    if macros:
+        warnings.append({
+            "code": "macros_detected", "severity": "warning",
+            "message": f"Macros (VBA) detected and will not be executed: {', '.join(macros)}",
+        })
+    for s in sheets:
+        sheet_label = s["sheet_name"]
+        if s.get("segment_index", 1) > 1 and s.get("range"):
+            sheet_label = f"{sheet_label} ({s['range']})"
+        cls = s.get("classification", "data")
+        if cls == "report":
+            warnings.append({
+                "code": "report_sheet", "severity": "info", "sheet": sheet_label,
+                "message": f"'{sheet_label}' looks like a pivot/report output — review whether it should be an editable table",
+            })
+        elif not s.get("suggested_include", True) and cls in ("notes", "empty", "dashboard", "lookup"):
+            warnings.append({
+                "code": "sheet_suggested_excluded", "severity": "info", "sheet": sheet_label,
+                "message": f"'{sheet_label}' classified as {cls} — suggested excluded (tick it back on to include)",
+            })
+        hidden = [c["name"] for c in s.get("columns", []) if c.get("hidden")]
+        if hidden:
+            warnings.append({
+                "code": "hidden_columns", "severity": "info", "sheet": sheet_label,
+                "message": f"{len(hidden)} hidden column(s) in '{sheet_label}': {', '.join(hidden[:5])}",
+            })
+        for c in s.get("columns", []):
+            if c.get("warning"):
+                warnings.append({
+                    "code": "low_confidence", "severity": "warning",
+                    "sheet": sheet_label, "column": c["name"], "message": c["warning"],
+                })
+            if c.get("formula_status") == "cached_fallback":
+                warnings.append({
+                    "code": "cached_fallback", "severity": "info",
+                    "sheet": sheet_label, "column": c["name"],
+                    "message": (f"{c.get('fallback_cells', 0)} cell(s) in '{c['name']}' use Excel cached values"
+                                f" — recalculation limited ({c.get('formula')})"),
+                })
+            elif c.get("formula_status") == "unsupported":
+                warnings.append({
+                    "code": "unsupported_formula", "severity": "warning",
+                    "sheet": sheet_label, "column": c["name"],
+                    "message": (f"Formula in '{c['name']}' cannot be recalculated yet ({c.get('formula')})"
+                                " — values may be empty or Excel-cached"),
+                })
+    return warnings
+
+
 def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]:
     macros = detect_macros(data)
     if filename.lower().endswith(".csv"):
@@ -939,6 +992,7 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
         "macros": macros,
         "sheets": sheets_out,
         "relationships": relationships,
+        "warnings": _build_warnings(sheets_out, macros),
     }
 
 
@@ -947,7 +1001,7 @@ def _parse_csv(data: bytes, filename: str, macros: list[str]) -> dict[str, Any]:
     reader = list(csv.reader(io.StringIO(text)))
     if not reader:
         return {"filename": filename, "macro_detected": False, "macros": [],
-                "sheets": [], "relationships": []}
+                "sheets": [], "relationships": [], "warnings": []}
     headers = _clean_headers(reader[0], len(reader[0]))
     rows = []
     for raw in reader[1:]:
@@ -974,7 +1028,7 @@ def _parse_csv(data: bytes, filename: str, macros: list[str]) -> dict[str, Any]:
              "columns": columns, "rows": rows, "row_count": len(rows),
              "chart_count": 0, "suggested_include": True, "is_lookup_source": False}
     return {"filename": filename, "macro_detected": bool(macros), "macros": macros,
-            "sheets": [sheet], "relationships": []}
+            "sheets": [sheet], "relationships": [], "warnings": _build_warnings([sheet], macros)}
 
 
 def _singular(name: str) -> str:
