@@ -536,281 +536,689 @@ def _literal(v: Any) -> str:
     return repr(v)
 
 
-def evaluate(formula: str, ctx: dict, _depth: int = 0) -> Any:
-    """Evaluate one Excel formula (with or without leading '=') in ctx."""
-    if _depth > 6:
-        return None
-    expr = formula.strip()
-    if expr.startswith("="):
-        expr = expr[1:]
-    expr = expr.replace("_xlfn.", "").replace("_xlpm.", "")
 
-    # VLOOKUP / XLOOKUP first (consume whole calls, replace with literal)
-    for fname in ("VLOOKUP", "XLOOKUP"):
-        while True:
-            found = _find_call(expr, fname)
-            if not found:
-                break
-            s, e, argstr = found
-            val = _eval_lookup(fname, argstr, ctx, _depth)
-            expr = expr[:s] + _literal(val) + expr[e:]
+class _EvalError(Exception):
+    pass
 
-    # INDEX(range, MATCH(...)) basic translation
-    found = _find_call(expr, "INDEX")
-    if found:
-        s, e, argstr = found
-        args = _split_args(argstr)
-        if len(args) >= 2:
-            mv = _find_call(args[1], "MATCH")
-            if mv:
-                # extract MATCH argstring directly
-                _, _, m_argstr = mv
-                mparts = _split_args(m_argstr)
-                key = evaluate(mparts[0], ctx, _depth + 1)
-                vals = _resolve_range(mparts[1].strip(), ctx, _depth) if len(mparts) > 1 else []
-                pos = next((i for i, v in enumerate(vals) if str(v) == str(key)), None)
-                res_vals = _resolve_range(args[0].strip(), ctx, _depth)
-                val = res_vals[pos] if pos is not None and pos < len(res_vals) else None
-                expr = expr[:s] + _literal(val) + expr[e:]
 
-    # IFERROR / IFNA: evaluate first arg; fall back when it errors (-> None)
-    for fname in ("IFERROR", "IFNA"):
-        while True:
-            found = _find_call(expr, fname)
-            if not found:
-                break
-            s, e, argstr = found
-            eargs = _split_args(argstr)
-            val = evaluate(eargs[0], ctx, _depth + 1) if eargs else None
-            if val is None and len(eargs) > 1:
-                val = evaluate(eargs[1], ctx, _depth + 1)
-            expr = expr[:s] + _literal(val) + expr[e:]
+_TOKEN_RE = re.compile(
+    r"""\s*(?:
+      (?P<num>\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?
+    | (?P<str>"(?:[^"]|"")*")
+    | (?P<qsheet>'(?:[^']|'')*')
+    | (?P<ident>\$?[A-Za-z_\\][A-Za-z0-9_.$]*)
+    | (?P<op><=|>=|<>|[+\-*/^&(),:!<>=\%])
+    )""",
+    re.VERBOSE,
+)
+_CELL_TOKEN_RE = re.compile(r"^\$?([A-Za-z]{1,3})\$?(\d+)$")
+_COL_TOKEN_RE = re.compile(r"^\$?([A-Za-z]{1,3})$")
 
-    # TEXTJOIN(delimiter, ignore_empty, range-or-values...)
-    while True:
-        found = _find_call(expr, "TEXTJOIN")
-        if not found:
-            break
-        s, e, argstr = found
-        targs = _split_args(argstr)
-        if len(targs) < 3:
-            expr = expr[:s] + _literal("") + expr[e:]
+
+def _tokenize(expr: str):
+    tokens = []
+    pos = 0
+    while pos < len(expr):
+        m = _TOKEN_RE.match(expr, pos)
+        if not m or m.end() == pos:
+            raise _EvalError(f"cannot tokenise at {expr[pos:pos + 12]!r}")
+        pos = m.end()
+        kind = m.lastgroup
+        tokens.append((kind, m.group(kind)))
+    tokens.append(("end", ""))
+    return tokens
+
+
+class _Parser:
+    def __init__(self, tokens):
+        self.toks = tokens
+        self.i = 0
+
+    def peek(self, ahead=0):
+        j = min(self.i + ahead, len(self.toks) - 1)
+        return self.toks[j]
+
+    def next(self):
+        tok = self.toks[self.i]
+        if self.i < len(self.toks) - 1:
+            self.i += 1
+        return tok
+
+    def expect_op(self, op):
+        tok = self.next()
+        if tok != ("op", op):
+            raise _EvalError(f"expected {op!r}, got {tok!r}")
+
+    def parse(self):
+        node = self.parse_comparison(0)
+        if self.peek()[0] != "end":
+            raise _EvalError("trailing tokens")
+        return node
+
+    def parse_comparison(self, depth):
+        node = self.parse_concat(depth)
+        while self.peek()[0] == "op" and self.peek()[1] in ("=", "<>", "<=", ">=", "<", ">"):
+            op = self.next()[1]
+            rhs = self.parse_concat(depth)
+            node = ("binop", op, node, rhs)
+        return node
+
+    def parse_concat(self, depth):
+        node = self.parse_addsub(depth)
+        while self.peek() == ("op", "&"):
+            self.next()
+            node = ("binop", "&", node, self.parse_addsub(depth))
+        return node
+
+    def parse_addsub(self, depth):
+        node = self.parse_muldiv(depth)
+        while self.peek()[0] == "op" and self.peek()[1] in ("+", "-"):
+            op = self.next()[1]
+            node = ("binop", op, node, self.parse_muldiv(depth))
+        return node
+
+    def parse_muldiv(self, depth):
+        node = self.parse_power(depth)
+        while self.peek()[0] == "op" and self.peek()[1] in ("*", "/"):
+            op = self.next()[1]
+            node = ("binop", op, node, self.parse_power(depth))
+        return node
+
+    def parse_power(self, depth):
+        node = self.parse_unary(depth)
+        while self.peek() == ("op", "^"):
+            self.next()
+            node = ("binop", "^", node, self.parse_unary(depth))
+        return node
+
+    def parse_unary(self, depth):
+        if depth > 100:
+            raise _EvalError("expression too deeply nested")
+        tok = self.peek()
+        if tok[0] == "op" and tok[1] in ("-", "+"):
+            self.next()
+            return ("unary", tok[1], self.parse_unary(depth + 1))
+        return self.parse_postfix(depth)
+
+    def parse_postfix(self, depth):
+        node = self.parse_primary(depth)
+        while self.peek() == ("op", "%"):
+            self.next()
+            node = ("percent", node)
+        return node
+
+    def _cell_from_token(self, tok):
+        m = _CELL_TOKEN_RE.match(tok)
+        if not m:
+            return None
+        return m.group(1).upper(), int(m.group(2))
+
+    def _col_from_token(self, tok):
+        m = _COL_TOKEN_RE.match(tok)
+        return m.group(1).upper() if m else None
+
+    def _parse_ref_target(self, sheet):
+        """Cell or range after an optional sheet prefix."""
+        tok = self.next()
+        if tok[0] == "ident":
+            cell = self._cell_from_token(tok[1])
+            if cell:
+                col, row = cell
+                if self.peek() == ("op", ":"):
+                    self.next()
+                    end_tok = self.next()
+                    # optional sheet prefix on the end part (rare)
+                    if self.peek() == ("op", "!"):
+                        self.next()
+                        end_tok = self.next()
+                    end_cell = self._cell_from_token(end_tok[1]) if end_tok[0] == "ident" else None
+                    if not end_cell:
+                        raise _EvalError("bad range end")
+                    return ("range", sheet, col, row, end_cell[0], end_cell[1])
+                return ("cell", sheet, col, row)
+            col = self._col_from_token(tok[1])
+            if col and self.peek() == ("op", ":"):
+                self.next()
+                end_tok = self.next()
+                if self.peek() == ("op", "!"):
+                    self.next()
+                    end_tok = self.next()
+                end_col = self._col_from_token(end_tok[1]) if end_tok[0] == "ident" else None
+                if not end_col:
+                    raise _EvalError("bad column range end")
+                return ("range", sheet, col, None, end_col, None)
+        raise _EvalError("expected cell reference")
+
+    def parse_primary(self, depth):
+        kind, val = self.next()
+        if kind == "num":
+            if self.peek() == ("op", ":"):
+                raise _EvalError("row ranges are unsupported")
+            return ("num", float(val) if ("." in val or "e" in val.lower()) else int(val))
+        if kind == "str":
+            return ("str", val[1:-1].replace('""', '"'))
+        if kind == "op" and val == "(":
+            node = self.parse_comparison(depth + 1)
+            self.expect_op(")")
+            return node
+        if kind == "op" and val == "{":
+            raise _EvalError("array constants are unsupported")
+        if kind == "qsheet":
+            self.expect_op("!")
+            return self._parse_ref_target(val[1:-1].replace("''", "'"))
+        if kind == "ident":
+            # sheet-qualified reference?
+            if self.peek() == ("op", "!"):
+                self.next()
+                return self._parse_ref_target(val)
+            # function call?
+            if self.peek() == ("op", "("):
+                self.next()
+                args = []
+                if self.peek() != ("op", ")"):
+                    while True:
+                        if self.peek() in (("op", ","), ("op", ")")):
+                            args.append(("blank",))
+                        else:
+                            args.append(self.parse_comparison(depth + 1))
+                        if self.peek() == ("op", ","):
+                            self.next()
+                            continue
+                        break
+                self.expect_op(")")
+                return ("call", val.upper(), args)
+            upper = val.upper().lstrip("$")
+            if upper == "TRUE":
+                return ("bool", True)
+            if upper == "FALSE":
+                return ("bool", False)
+            cell = self._cell_from_token(val)
+            if cell:
+                self.i -= 1  # _parse_ref_target re-reads this token
+                return self._parse_ref_target(None)
+            col = self._col_from_token(val)
+            if col and self.peek() == ("op", ":"):
+                self.i -= 1
+                return self._parse_ref_target(None)
+            return ("name", val)
+        raise _EvalError(f"unexpected token {(kind, val)!r}")
+
+
+def _range_text(node) -> str:
+    _kind, sheet, c1, r1, c2, r2 = node
+    def part(col, row):
+        return f"{col}{row if row is not None else ''}"
+    rng = f"{part(c1, r1)}:{part(c2, r2)}"
+    if not sheet:
+        return rng
+    if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*", sheet):
+        return f"{sheet}!{rng}"
+    return "'" + sheet.replace("'", "''") + f"'!{rng}"
+
+
+def _to_serial(v):
+    d = _to_date(v)
+    if d is None:
+        raise _EvalError("not a date")
+    return float((d - date(1899, 12, 30)).days)
+
+
+def _arith_num(v) -> float:
+    if isinstance(v, bool):
+        return 1.0 if v else 0.0
+    if isinstance(v, (int, float)):
+        return float(v)
+    if isinstance(v, (datetime, date)):
+        return _to_serial(v)
+    if v is None:
+        return 0.0
+    if isinstance(v, str):
+        s = v.strip()
+        if s.endswith("%"):
+            try:
+                return float(s[:-1].replace(",", "")) / 100
+            except ValueError:
+                raise _EvalError("text in arithmetic")
+        try:
+            return float(s.replace(",", ""))
+        except ValueError:
+            raise _EvalError("text in arithmetic")
+    raise _EvalError("non-numeric operand")
+
+
+def _type_rank(v) -> int:
+    if isinstance(v, bool):
+        return 2
+    if isinstance(v, (int, float)):
+        return 0
+    return 1
+
+
+def _compare_vals(a, b) -> int:
+    """Excel comparison ordering: numbers < text < logicals."""
+    if isinstance(a, bool) or isinstance(b, bool):
+        if isinstance(a, bool) and isinstance(b, bool):
+            return (a > b) - (a < b)
+        ra, rb = _type_rank(a), _type_rank(b)
+        return (ra > rb) - (ra < rb)
+    a_num = b_num = None
+    try:
+        a_num = _arith_num(a) if not isinstance(a, (datetime, date)) else _to_serial(a)
+    except _EvalError:
+        a_num = None
+    try:
+        b_num = _arith_num(b) if not isinstance(b, (datetime, date)) else _to_serial(b)
+    except _EvalError:
+        b_num = None
+    # numeric strings only compare numerically against numbers, not text
+    if a_num is not None and b_num is not None and not (isinstance(a, str) and isinstance(b, str)):
+        return (a_num > b_num) - (a_num < b_num)
+    if isinstance(a, str) and isinstance(b, str):
+        la, lb = a.lower(), b.lower()
+        return (la > lb) - (la < lb)
+    ra, rb = _type_rank(a), _type_rank(b)
+    if ra != rb:
+        return (ra > rb) - (ra < rb)
+    return 0
+
+
+def _truthy(v) -> bool:
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, (int, float)):
+        return v != 0
+    if v is None:
+        return False
+    if isinstance(v, str):
+        low = v.strip().lower()
+        if low == "true":
+            return True
+        if low == "false":
+            return False
+    raise _EvalError("not a logical value")
+
+
+def _flatten_tagged(args, ctx, depth):
+    """Evaluate argument nodes to (value, from_range) pairs."""
+    out = []
+    for a in args:
+        if a[0] == "range":
+            for v in _range_values(_range_text(a), ctx, depth):
+                out.append((v, True))
+        elif a[0] == "blank":
             continue
-        delim = _excel_str(evaluate(targs[0], ctx, _depth + 1))
-        ignore_empty = bool(evaluate(targs[1], ctx, _depth + 1))
-        joined_vals: list = []
-        for a in targs[2:]:
-            if ":" in a:
-                joined_vals.extend(_range_values(a.strip(), ctx, _depth))
-            else:
-                joined_vals.append(evaluate(a, ctx, _depth + 1))
-        texts = [_excel_str(v) for v in joined_vals
-                 if not (ignore_empty and (v is None or v == ""))]
-        expr = expr[:s] + _literal(delim.join(texts)) + expr[e:]
+        else:
+            out.append((_eval_node(a, ctx, depth), False))
+    return out
 
-    # SUMPRODUCT(range, range, ...) — range arguments only; anything else is
-    # left untouched so the final eval fails soft (None -> cached fallback).
-    while True:
-        found = _find_call(expr, "SUMPRODUCT")
-        if not found:
-            break
-        s, e, argstr = found
-        pargs = _split_args(argstr)
-        if len(pargs) < 2 or not all(":" in a for a in pargs):
-            break
-        lists = [_range_values(a.strip(), ctx, _depth) for a in pargs]
-        n_prod = min(len(lst) for lst in lists)
-        total_prod = sum(math.prod(_num(lst[i]) for lst in lists) for i in range(n_prod))
-        expr = expr[:s] + repr(total_prod) + expr[e:]
 
-    # RANK.EQ(x, range, [order]) / RANK(...)
-    for fname in ("RANK.EQ", "RANK"):
-        while True:
-            found = _find_call(expr, fname)
-            if not found:
-                break
-            s, e, argstr = found
-            rargs = _split_args(argstr)
-            if len(rargs) < 2:
-                expr = expr[:s] + "0" + expr[e:]
+def _bounded_rows(range_node, ctx):
+    _kind, sheet_tok, c1, r1, c2, r2 = range_node
+    sheet = _sheet_name(sheet_tok, ctx.get("current_table"))
+    tables = ctx.get("tables", {})
+    if sheet not in tables:
+        raise _EvalError(f"unknown sheet {sheet!r}")
+    rows = []
+    for r in tables[sheet]:
+        er = r.get("excel_row")
+        if r1 is not None and er is not None and not (r1 <= er <= (r2 if r2 is not None else er)):
+            continue
+        rows.append(r)
+    letters = _letters_between(c1, c2) if c2 else [c1]
+    return sheet, rows, letters
+
+
+def _row_cell_value(row, letter, ctx, sheet, depth):
+    formulas = row.get("formulas_by_letter", {}) or {}
+    if letter in formulas:
+        return _cached_eval(ctx, (sheet, row.get("excel_row"), letter),
+                            formulas[letter], _row_formulas_ctx(ctx, row, sheet), depth)
+    return row.get("by_letter", {}).get(letter)
+
+
+def _numeric_values(tagged, ctx, depth):
+    nums = []
+    for v, from_range in tagged:
+        if isinstance(v, bool):
+            if not from_range:
+                nums.append(1.0 if v else 0.0)
+        elif isinstance(v, (int, float)):
+            nums.append(float(v))
+        elif isinstance(v, str) and not from_range:
+            try:
+                nums.append(float(v.strip().replace(",", "")))
+            except ValueError:
                 continue
-            x_val = _num(evaluate(rargs[0], ctx, _depth + 1))
-            range_nums = [_num(v) for v in _range_values(rargs[1].strip(), ctx, _depth)
-                          if isinstance(v, (int, float)) and not isinstance(v, bool)]
-            order = _num(evaluate(rargs[2], ctx, _depth + 1)) if len(rargs) > 2 else 0
-            if order == 1:
-                rank = 1 + sum(1 for v in range_nums if v < x_val)
-            else:
-                rank = 1 + sum(1 for v in range_nums if v > x_val)
-            expr = expr[:s] + repr(rank) + expr[e:]
+    return nums
 
-    # COUNTIFS / SUMIFS / AVERAGEIFS / MAXIFS / MINIFS: (range, criteria) pairs
-    for fname in ("COUNTIFS", "SUMIFS", "AVERAGEIFS", "MAXIFS", "MINIFS"):
-        while True:
-            found = _find_call(expr, fname)
-            if not found:
-                break
-            s, e, argstr = found
-            cargs = _split_args(argstr)
-            pairs = []
-            start = 0 if fname == "COUNTIFS" else 1
-            idx = start
-            ok = len(cargs) > start + 1 and (len(cargs) - start) % 2 == 0
-            if ok:
-                for i in range(idx, len(cargs), 2):
-                    crit = evaluate(cargs[i + 1], ctx, _depth + 1)
-                    pairs.append((_range_values(cargs[i].strip(), ctx, _depth), crit))
-            if not ok or not pairs:
-                expr = expr[:s] + "0" + expr[e:]
+
+def _eval_call(name: str, args: list, ctx: dict, depth: int):
+    name = name.upper()
+    if name.startswith("_XLFN."):
+        name = name[len("_XLFN."):]
+    # Lazy / special forms first
+    if name == "IF":
+        if len(args) < 2:
+            raise _EvalError("IF needs at least 2 args")
+        if _truthy(_eval_node(args[0], ctx, depth)):
+            return _eval_node(args[1], ctx, depth)
+        return _eval_node(args[2], ctx, depth) if len(args) > 2 else False
+    if name in ("IFERROR", "IFNA"):
+        if not args:
+            raise _EvalError("IFERROR needs args")
+        val = _eval_node(args[0], ctx, depth)
+        if val is None and len(args) > 1:
+            return _eval_node(args[1], ctx, depth)
+        return val
+    if name == "TRUE":
+        return True
+    if name == "FALSE":
+        return False
+    if name in ("AND", "OR"):
+        vals = []
+        for v, from_range in _flatten_tagged(args, ctx, depth):
+            if v is None or v == "":
                 continue
-            n = min(len(v) for v, _c in pairs)
-            def _all_match(row_i):
-                return all(_criteria_match(vals[row_i], crit) for vals, crit in pairs)
-            if fname == "COUNTIFS":
-                expr = expr[:s] + repr(sum(1 for i in range(n) if _all_match(i))) + expr[e:]
-            else:
-                target_vals = _range_values(cargs[0].strip(), ctx, _depth)
-                matched_nums = [
-                    _num(target_vals[i]) for i in range(min(n, len(target_vals)))
-                    if _all_match(i) and isinstance(target_vals[i], (int, float))
-                    and not isinstance(target_vals[i], bool)
-                ]
-                if fname == "SUMIFS":
-                    agg_val = sum(matched_nums)
-                elif fname == "AVERAGEIFS":
-                    agg_val = (sum(matched_nums) / len(matched_nums)) if matched_nums else 0
-                elif fname == "MAXIFS":
-                    agg_val = max(matched_nums) if matched_nums else 0
-                else:  # MINIFS
-                    agg_val = min(matched_nums) if matched_nums else 0
-                expr = expr[:s] + repr(agg_val) + expr[e:]
-
-    # COUNTIF / SUMIF / AVERAGEIF over ranges (criteria may be a cell ref or literal)
-    for fname in ("COUNTIF", "SUMIF", "AVERAGEIF"):
-        while True:
-            found = _find_call(expr, fname)
-            if not found:
-                break
-            s, e, argstr = found
-            cargs = _split_args(argstr)
-            if len(cargs) < 2:
-                expr = expr[:s] + "0" + expr[e:]
+            if isinstance(v, str) and from_range:
                 continue
-            crit = evaluate(cargs[1], ctx, _depth + 1)
-            crit_vals = _range_values(cargs[0].strip(), ctx, _depth)
-            if fname == "COUNTIF":
-                n = sum(1 for v in crit_vals if _criteria_match(v, crit))
-                expr = expr[:s] + repr(n) + expr[e:]
-            else:
-                sum_vals = (_range_values(cargs[2].strip(), ctx, _depth)
-                            if len(cargs) > 2 else crit_vals)
-                matched = [_num(sum_vals[i]) for i, v in enumerate(crit_vals)
-                           if i < len(sum_vals) and _criteria_match(v, crit)
-                           and isinstance(sum_vals[i], (int, float)) and not isinstance(sum_vals[i], bool)]
-                if fname == "AVERAGEIF":
-                    agg_val = (sum(matched) / len(matched)) if matched else 0
-                else:
-                    agg_val = sum(matched)
-                expr = expr[:s] + repr(agg_val) + expr[e:]
+            vals.append(_truthy(v))
+        if not vals:
+            raise _EvalError("no logical values")
+        return all(vals) if name == "AND" else any(vals)
+    if name == "NOT":
+        return not _truthy(_eval_node(args[0], ctx, depth))
+    if name == "TEXTJOIN":
+        if len(args) < 3:
+            raise _EvalError("TEXTJOIN needs at least 3 args")
+        delim = _excel_str(_eval_node(args[0], ctx, depth))
+        ignore = _truthy(_eval_node(args[1], ctx, depth))
+        texts = []
+        for v, _fr in _flatten_tagged(args[2:], ctx, depth):
+            if ignore and (v is None or v == ""):
+                continue
+            texts.append(_excel_str(v))
+        return delim.join(texts)
+    if name == "SUMPRODUCT":
+        if len(args) < 2 or not all(a[0] == "range" for a in args):
+            raise _EvalError("SUMPRODUCT needs range arguments")
+        lists = [_range_values(_range_text(a), ctx, depth) for a in args]
+        n = min(len(lst) for lst in lists)
+        return sum(math.prod(_num(lst[i]) for lst in lists) for i in range(n))
+    if name in ("COUNTIF", "SUMIF", "AVERAGEIF"):
+        if len(args) < 2 or args[0][0] != "range":
+            raise _EvalError(f"{name} needs a criteria range")
+        crit = _eval_node(args[1], ctx, depth)
+        crit_vals = _range_values(_range_text(args[0]), ctx, depth)
+        if name == "COUNTIF":
+            return sum(1 for v in crit_vals if _criteria_match(v, crit))
+        target = (_range_values(_range_text(args[2]), ctx, depth)
+                  if len(args) > 2 and args[2][0] == "range" else crit_vals)
+        matched = [_num(target[i]) for i, v in enumerate(crit_vals)
+                   if i < len(target) and _criteria_match(v, crit)
+                   and isinstance(target[i], (int, float)) and not isinstance(target[i], bool)]
+        if name == "SUMIF":
+            return sum(matched)
+        return (sum(matched) / len(matched)) if matched else 0
+    if name in ("COUNTIFS", "SUMIFS", "AVERAGEIFS", "MAXIFS", "MINIFS"):
+        start = 0 if name == "COUNTIFS" else 1
+        if len(args) < start + 2 or (len(args) - start) % 2:
+            raise _EvalError(f"{name} malformed")
+        pairs = []
+        for i in range(start, len(args), 2):
+            if args[i][0] != "range":
+                raise _EvalError(f"{name} needs ranges")
+            pairs.append((_range_values(_range_text(args[i]), ctx, depth),
+                          _eval_node(args[i + 1], ctx, depth)))
 
-    # Aggregate functions over simple ranges: SUM(F4:F97) -> literal total.
-    # (Regex match spans the whole call; nested-paren arguments are left for
-    # the scalar helpers, e.g. MAX(1, MAX(0, x)).)
-    def agg_repl(m: re.Match) -> str:
-        fname = m.group(1).upper()
-        argstr = m.group(2)
-        if ":" not in argstr:
-            return m.group(0)
-        parts = _split_args(argstr)
-        vals = _values_for_col_range(parts[0].strip(), ctx, _depth)
-        if fname == "SUM":
-            return repr(sum(vals))
-        if fname == "COUNT":
-            return repr(len([v for v in vals if v != 0]))
-        if fname == "AVERAGE":
-            return repr(sum(vals) / len(vals)) if vals else "0"
-        if fname == "MIN":
-            return repr(min(vals)) if vals else "0"
-        if fname == "MAX":
-            return repr(max(vals)) if vals else "0"
-        if fname in ("LARGE", "SMALL") and len(parts) > 1:
-            k = int(_num(evaluate(parts[1], ctx, _depth + 1)))
-            ordered = sorted(vals, reverse=True) if fname == "LARGE" else sorted(vals)
-            return repr(ordered[k - 1]) if 1 <= k <= len(ordered) else "0"
-        if fname.startswith("PERCENTILE") and len(parts) > 1:
-            if not vals:
-                return "0"
-            p = _num(evaluate(parts[1], ctx, _depth + 1))
-            ordered = sorted(vals)
+        def _matches(row_i):
+            return all(_criteria_match(vals[row_i], crit) for vals, crit in pairs)
+        n = min(len(v) for v, _c in pairs)
+        if name == "COUNTIFS":
+            return sum(1 for i in range(n) if _matches(i))
+        if args[0][0] != "range":
+            raise _EvalError(f"{name} needs a target range")
+        target = _range_values(_range_text(args[0]), ctx, depth)
+        matched = [_num(target[i]) for i in range(min(n, len(target)))
+                   if _matches(i) and isinstance(target[i], (int, float)) and not isinstance(target[i], bool)]
+        if name == "SUMIFS":
+            return sum(matched)
+        if name == "AVERAGEIFS":
+            return (sum(matched) / len(matched)) if matched else 0
+        if name == "MAXIFS":
+            return max(matched) if matched else 0
+        return min(matched) if matched else 0
+    if name in ("VLOOKUP", "HLOOKUP"):
+        if len(args) < 3 or args[1][0] != "range":
+            raise _EvalError(f"{name} needs a lookup range")
+        key = _eval_node(args[0], ctx, depth)
+        idx = int(_num(_eval_node(args[2], ctx, depth)))
+        sheet, rows, letters = _bounded_rows(args[1], ctx)
+        if not (1 <= idx <= len(letters)):
+            raise _EvalError("lookup column out of range")
+        if name == "VLOOKUP":
+            for r in rows:
+                first = _row_cell_value(r, letters[0], ctx, sheet, depth)
+                if first == key or str(first) == str(key):
+                    return _row_cell_value(r, letters[idx - 1], ctx, sheet, depth)
+        else:
+            # HLOOKUP: first row is the key row
+            if not rows:
+                return None
+            first_row = rows[0]
+            for li, letter in enumerate(letters):
+                first = _row_cell_value(first_row, letter, ctx, sheet, depth)
+                if first == key or str(first) == str(key):
+                    if idx > len(rows):
+                        raise _EvalError("lookup row out of range")
+                    return _row_cell_value(rows[idx - 1], letter, ctx, sheet, depth)
+        return None
+    if name == "XLOOKUP":
+        if len(args) < 3 or args[1][0] != "range" or args[2][0] != "range":
+            raise _EvalError("XLOOKUP needs lookup and return ranges")
+        key = _eval_node(args[0], ctx, depth)
+        look_vals = _range_values(_range_text(args[1]), ctx, depth)
+        ret_vals = _range_values(_range_text(args[2]), ctx, depth)
+        for i, v in enumerate(look_vals):
+            if v == key or str(v) == str(key):
+                return ret_vals[i] if i < len(ret_vals) else None
+        return None
+    if name == "INDEX":
+        if len(args) < 2 or args[0][0] != "range":
+            raise _EvalError("INDEX needs a range")
+        _sheet, rows_b, letters_b = _bounded_rows(args[0], ctx)
+        if len(args) >= 3:
+            row_idx = int(_num(_eval_node(args[1], ctx, depth)))
+            col_idx = int(_num(_eval_node(args[2], ctx, depth)))
+            flat_idx = (row_idx - 1) * len(letters_b) + (col_idx - 1)
+        else:
+            flat_idx = int(_num(_eval_node(args[1], ctx, depth))) - 1
+            if len(rows_b) == 1:
+                pass  # single-row range: index is the column
+            elif len(letters_b) == 1:
+                pass  # single-column range: index is the row
+            else:
+                raise _EvalError("INDEX row form needs a single-row/column range")
+        flat = _range_values(_range_text(args[0]), ctx, depth)
+        return flat[flat_idx] if 0 <= flat_idx < len(flat) else None
+    if name == "MATCH":
+        if len(args) < 2 or args[1][0] != "range":
+            raise _EvalError("MATCH needs a range")
+        key = _eval_node(args[0], ctx, depth)
+        vals = _range_values(_range_text(args[1]), ctx, depth)
+        mtype = int(_num(_eval_node(args[2], ctx, depth))) if len(args) > 2 else 1
+        if mtype == 0:
+            for i, v in enumerate(vals):
+                if v == key or str(v) == str(key):
+                    return i + 1
+            return None
+        best = None
+        for i, v in enumerate(vals):
+            cmp_r = _compare_vals(v, key)
+            if mtype > 0 and cmp_r <= 0:
+                best = i
+            elif mtype < 0 and cmp_r >= 0:
+                best = i
+        return best + 1 if best is not None else None
+    if name in ("RANK.EQ", "RANK"):
+        if len(args) < 2 or args[1][0] != "range":
+            raise _EvalError("RANK needs a range")
+        x_val = _num(_eval_node(args[0], ctx, depth))
+        range_nums = [_num(v) for v in _range_values(_range_text(args[1]), ctx, depth)
+                      if isinstance(v, (int, float)) and not isinstance(v, bool)]
+        order = _num(_eval_node(args[2], ctx, depth)) if len(args) > 2 else 0
+        if order == 1:
+            return 1 + sum(1 for v in range_nums if v < x_val)
+        return 1 + sum(1 for v in range_nums if v > x_val)
+    if name in ("SUM", "AVERAGE", "MIN", "MAX", "COUNT", "COUNTA", "MEDIAN",
+                "STDEV.S", "STDEV", "STDEVA", "STDEV.P", "STDEVP",
+                "VAR.S", "VAR", "VAR.P", "VARP",
+                "LARGE", "SMALL", "PERCENTILE.INC", "PERCENTILE"):
+        tagged = _flatten_tagged(args, ctx, depth)
+        if name == "COUNTA":
+            return sum(1 for v, _fr in tagged if v is not None and v != "")
+        if name in ("LARGE", "SMALL") or name.startswith("PERCENTILE"):
+            # the k/p second argument must not pollute the numeric pool
+            tagged = _flatten_tagged(args[:1], ctx, depth)
+        nums = _numeric_values(tagged, ctx, depth)
+        if name == "SUM":
+            return sum(nums)
+        if name == "COUNT":
+            return len(nums)
+        if name == "AVERAGE":
+            if not nums:
+                raise _EvalError("AVERAGE of empty")
+            return sum(nums) / len(nums)
+        if name == "MIN":
+            return min(nums) if nums else 0
+        if name == "MAX":
+            return max(nums) if nums else 0
+        if name == "MEDIAN":
+            if not nums:
+                raise _EvalError("MEDIAN of empty")
+            ordered = sorted(nums)
+            mid = len(ordered) // 2
+            return ordered[mid] if len(ordered) % 2 else (ordered[mid - 1] + ordered[mid]) / 2
+        if name in ("LARGE", "SMALL"):
+            if len(args) < 2:
+                raise _EvalError("LARGE/SMALL needs k")
+            k = int(_num(_eval_node(args[1], ctx, depth)))
+            ordered = sorted(nums, reverse=True) if name == "LARGE" else sorted(nums)
+            return ordered[k - 1] if 1 <= k <= len(ordered) else 0
+        if name.startswith("PERCENTILE"):
+            if not nums or len(args) < 2:
+                raise _EvalError("PERCENTILE needs values")
+            p = _num(_eval_node(args[1], ctx, depth))
+            ordered = sorted(nums)
             rank = p * (len(ordered) - 1)
             lo = int(math.floor(rank))
             hi = min(lo + 1, len(ordered) - 1)
-            frac = rank - lo
-            return repr(ordered[lo] + (ordered[hi] - ordered[lo]) * frac)
-        if fname == "MEDIAN":
-            if not vals:
-                return "0"
-            ordered = sorted(vals)
-            mid = len(ordered) // 2
-            return repr(ordered[mid] if len(ordered) % 2 else (ordered[mid - 1] + ordered[mid]) / 2)
-        if fname.startswith("VAR") or fname.startswith("STDEV"):
-            if fname in ("VARP", "VAR.P", "STDEV.P", "STDEVP"):
-                if not vals:
-                    return "0"
-                mean = sum(vals) / len(vals)
-                var = sum((v - mean) ** 2 for v in vals) / len(vals)
-            else:  # sample variants: VAR.S / VAR / STDEV.S / STDEV
-                if len(vals) < 2:
-                    return "0"
-                mean = sum(vals) / len(vals)
-                var = sum((v - mean) ** 2 for v in vals) / (len(vals) - 1)
-            return repr(var ** 0.5) if fname.startswith("STDEV") else repr(var)
-        return "0"
+            return ordered[lo] + (ordered[hi] - ordered[lo]) * (rank - lo)
+        # VAR/STDEV family
+        population = name in ("VARP", "VAR.P", "STDEV.P", "STDEVP")
+        if population:
+            if not nums:
+                return 0
+            mean = sum(nums) / len(nums)
+            var = sum((v - mean) ** 2 for v in nums) / len(nums)
+        else:
+            if len(nums) < 2:
+                return 0
+            mean = sum(nums) / len(nums)
+            var = sum((v - mean) ** 2 for v in nums) / (len(nums) - 1)
+        return var ** 0.5 if name.startswith("STDEV") else var
+    # Scalar helpers from HELPERS (ROUND, LEFT, YEAR, ...)
+    helper = HELPERS.get(name)
+    if helper is not None and callable(helper):
+        scalar_args = []
+        for a in args:
+            if a[0] == "range":
+                raise _EvalError(f"{name} does not accept a range here")
+            scalar_args.append(_eval_node(a, ctx, depth) if a[0] != "blank" else None)
+        try:
+            return helper(*scalar_args)
+        except _EvalError:
+            raise
+        except Exception as exc:
+            raise _EvalError(str(exc)) from exc
+    raise _EvalError(f"unsupported function {name}")
 
-    expr = FUNC_RANGE_RE.sub(agg_repl, expr)
 
-    # Function renames
-    expr = re.sub(r"\bNORM\.S\.INV\s*\(", "_norm_s_inv(", expr, flags=re.IGNORECASE)
-    expr = re.sub(r"\bNORM\.INV\s*\(", "_norm_inv(", expr, flags=re.IGNORECASE)
-    expr = re.sub(r"\bIF\s*\(", "_if(", expr, flags=re.IGNORECASE)
-    expr = re.sub(r"\bAND\s*\(", "_and(", expr, flags=re.IGNORECASE)
-    expr = re.sub(r"\bOR\s*\(", "_or(", expr, flags=re.IGNORECASE)
-    expr = re.sub(r"\bNOT\s*\(", "_not(", expr, flags=re.IGNORECASE)
-    HELPERS["_not"] = lambda x: not x
+def _eval_node(node, ctx, depth):
+    kind = node[0]
+    if kind in ("num", "str", "bool"):
+        return node[1]
+    if kind == "blank":
+        return None
+    if kind == "cell":
+        _k, sheet, col, row = node
+        return _cell_value(sheet, col, row, ctx, depth)
+    if kind == "range":
+        raise _EvalError("range used as a scalar")
+    if kind == "name":
+        defined = {str(k).upper(): v for k, v in (ctx.get("defined_names") or {}).items()}
+        target = defined.get(str(node[1]).replace("$", "").upper())
+        if not target:
+            raise _EvalError(f"unknown name {node[1]}")
+        sub = _Parser(_tokenize(str(target))).parse()
+        return _eval_node(sub, ctx, depth)
+    if kind == "percent":
+        return _arith_num(_eval_node(node[1], ctx, depth)) / 100
+    if kind == "unary":
+        v = _eval_node(node[2], ctx, depth)
+        if isinstance(v, (datetime, date)):
+            num = _to_serial(v)
+        else:
+            num = _arith_num(v)
+        return -num if node[1] == "-" else num
+    if kind == "binop":
+        op = node[1]
+        left = _eval_node(node[2], ctx, depth)
+        right = _eval_node(node[3], ctx, depth)
+        if op == "&":
+            return _excel_str(left) + _excel_str(right)
+        if op in ("=", "<>", "<", ">", "<=", ">="):
+            cmp_r = _compare_vals(left, right) if op != "=" else (0 if _compare_vals(left, right) == 0 else 1)
+            return {"=": cmp_r == 0, "<>": cmp_r != 0, "<": cmp_r < 0,
+                    ">": cmp_r > 0, "<=": cmp_r <= 0, ">=": cmp_r >= 0}[op]
+        # arithmetic (dates convert to serials; date +/- number stays serial)
+        ln = _to_serial(left) if isinstance(left, (datetime, date)) else _arith_num(left)
+        rn = _to_serial(right) if isinstance(right, (datetime, date)) else _arith_num(right)
+        if op == "+":
+            return ln + rn
+        if op == "-":
+            return ln - rn
+        if op == "*":
+            return ln * rn
+        if op == "/":
+            if rn == 0:
+                raise _EvalError("division by zero")
+            return ln / rn
+        if op == "^":
+            return ln ** rn
+        raise _EvalError(f"bad operator {op}")
+    if kind == "call":
+        return _eval_call(node[1], node[2], ctx, depth)
+    raise _EvalError(f"bad node {kind}")
 
-    # String concatenation & -> + (outside string literals)
-    expr = "+".join(_split_outside_strings(expr, "&")) if "&" in expr else expr
 
-    # Comparison operators: <> -> !=, lone = -> ==
-    # (skip contents of string literals by splitting on quotes)
-    chunks = expr.split('"')
-    for i in range(0, len(chunks), 2):
-        c = chunks[i]
-        c = c.replace("<>", "!=")
-        c = re.sub(r"(?<![<>=!])=(?!=)", "==", c)
-        chunks[i] = c
-    expr = '"'.join(chunks)
+def evaluate(formula: str, ctx: dict, _depth: int = 0) -> Any:
+    """Evaluate one Excel formula (with or without leading '=') in ctx.
 
-    expr = expr.replace("^", "**")
-    expr = re.sub(r"\bTRUE\b", "True", expr, flags=re.IGNORECASE)
-    expr = re.sub(r"\bFALSE\b", "False", expr, flags=re.IGNORECASE)
-
-    # Cell references -> literals (outside string literals)
-    chunks = expr.split('"')
-    for i in range(0, len(chunks), 2):
-        def cell_repl(m: re.Match) -> str:
-            sheet_tok, _d1, col, _d2, row = m.groups()
-            val = _cell_value(sheet_tok, col.upper(), int(row), ctx, _depth)
-            return _literal(val)
-        chunks[i] = CELL_RE.sub(cell_repl, chunks[i])
-    expr = '"'.join(chunks)
-
+    Tokenizer + AST parser (C3.1) — no string rewriting, no eval()."""
+    if _depth > 6:
+        return None
     try:
-        result = eval(expr, HELPERS, {})  # noqa: S307 - literals & helpers only
+        expr = formula.strip()
+        if expr.startswith("="):
+            expr = expr[1:]
+        expr = expr.replace("_xlfn.", "").replace("_xlpm.", "")
+        if not expr:
+            return None
+        node = _Parser(_tokenize(expr)).parse()
+        return _eval_node(node, ctx, _depth)
+    except _EvalError:
+        return None
+    except RecursionError:
+        return None
     except Exception:
         return None
-    # Normalise Excel-ish results
-    if isinstance(result, float) and result == int(result) and abs(result) < 1e15:
-        # keep floats that came from money-ish calcs as float; ints stay int-like
-        return result
-    return result
