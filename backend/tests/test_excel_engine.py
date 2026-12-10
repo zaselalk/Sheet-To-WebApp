@@ -518,3 +518,18 @@ def test_csv_encoding_and_delimiter_sniffing():
     assert sheet["rows"][0]["name"] == "café"
     assert sheet["rows"][0]["amount"] == 1234.56
     assert sheet["rows"][1]["amount"] == 750.0
+
+
+def test_previous_row_chain_long():
+    # B3=B2*2, B4=B3*2, ... — with row-order memoised evaluation the whole
+    # chain resolves exactly; a per-cell recursion cap truncated it at ~6.
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["id", "val"])
+    ws.append([1, 10])
+    for r in range(3, 15):
+        ws.append([r - 1, f"=B{r - 1}*2"])
+    parsed = _parse_wb(wb)
+    vals = [row["val"] for row in parsed["sheets"][0]["rows"]]
+    assert vals[-1] == 10 * 2 ** 12

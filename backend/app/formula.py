@@ -1274,7 +1274,7 @@ def evaluate(formula: str, ctx: dict, _depth: int = 0) -> Any:
     """Evaluate one Excel formula (with or without leading '=') in ctx.
 
     Tokenizer + AST parser (C3.1) — no string rewriting, no eval()."""
-    if _depth > 6:
+    if _depth > 50:
         return None
     try:
         expr = formula.strip()

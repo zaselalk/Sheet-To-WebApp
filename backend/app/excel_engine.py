@@ -985,6 +985,11 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
 
     sheets_out: list[dict[str, Any]] = []
     used_table_names: set[str] = set()
+    # Shared across the whole parse: row-order evaluation means previous-row
+    # formula cells are already cached when later rows reference them, so
+    # long same-column chains (smoothing/recurrence columns) resolve in O(1)
+    # instead of recursing to the depth cap and drifting.
+    shared_eval_cache: dict = {}
     for rs in raw_sheets:
         keep = rs["keep_idx"]
         headers = [rs["headers_all"][i] for i in keep]
@@ -1007,6 +1012,7 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                 "current_excel_row": rw["excel_row"],
                 "tables": tables_ctx,
                 "defined_names": defined_names,
+                "_eval_cache": shared_eval_cache,
             }
             row: dict[str, Any] = {}
             for pos, ci in enumerate(keep):

@@ -54,7 +54,7 @@ Three ways to run a converted system:
 | Data rows parsed | 417,944 |
 | Golden header accuracy | **29/29 (100%)** |
 | Golden sheet-inclusion accuracy | 5/5 |
-| Formula agreement vs Excel cached values | **81.9%** of scorable sampled cells (8,774/10,713; 0 empty-where-Excel-has-a-value after C3.0 fallback) |
+| Formula agreement vs Excel cached values | **88.7%** of scorable sampled cells (9,504/10,713; 0 empty-where-Excel-has-a-value after C3.0 fallback) |
 | Slowest files | 20 MB sales file ≈ 129 s · flood archive ≈ 96 s · 263k-row ERP export ≈ 68 s |
 | Tests | 35 passing (unit + API + exporter + WASM-sync guard) |
 
@@ -177,9 +177,9 @@ zero silent empties.
 
 **Status:** Milestones 3.0 + 3.1 delivered — cached-value fallback live
 (agreement 61.2% → 69.1%), then a tokenizer+AST evaluator replacing the
-regex/`eval` engine (agreement → **81.9%**; failed lookups now error to
-`None` and fall back instead of poisoning cells to 0). Remaining in C3:
-iterative row-order evaluation for previous-row chains, structured
+regex/`eval` engine (agreement → 81.9%), then iterative row-order
+evaluation with a workbook-wide memoised cache (agreement → **88.7%**;
+previous-row chains resolve exactly). Remaining in C3: structured
 references, dynamic arrays. `DATEDIF`/`OFFSET` and workbook defined names
 in formulas are supported.
 
