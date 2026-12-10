@@ -23,6 +23,9 @@ from . import formula as fx
 DATE_STR_RE = re.compile(r"^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2})?)?$")
 DMY_RE = re.compile(r"^(\d{2})-(\d{2})-(\d{4})$")
 
+# Parse-result schema version (additive changes only; bump on breaking changes)
+SCHEMA_VERSION = 2
+
 
 def detect_macros(data: bytes) -> list[str]:
     """Return macro-related parts inside the xlsx zip, if any."""
@@ -1326,6 +1329,7 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
 
     relationships = suggest_relationships(sheets_out)
     return {
+        "schema_version": SCHEMA_VERSION,
         "filename": filename,
         "macro_detected": bool(macros),
         "macros": macros,
@@ -1348,7 +1352,8 @@ def _parse_csv(data: bytes, filename: str, macros: list[str]) -> dict[str, Any]:
     reader = list(csv.reader(io.StringIO(text), dialect))
     if not reader:
         return {"filename": filename, "macro_detected": False, "macros": [],
-                "sheets": [], "relationships": [], "warnings": []}
+                "sheets": [], "relationships": [], "split_proposals": [], "warnings": [],
+                "schema_version": SCHEMA_VERSION}
     headers = _clean_headers(reader[0], len(reader[0]))
     rows = []
     for raw in reader[1:]:
@@ -1384,6 +1389,7 @@ def _parse_csv(data: bytes, filename: str, macros: list[str]) -> dict[str, Any]:
              "chart_count": 0, "suggested_include": True, "is_lookup_source": False}
     return {"filename": filename, "macro_detected": bool(macros), "macros": macros,
             "sheets": [sheet], "relationships": [], "split_proposals": [],
+            "schema_version": SCHEMA_VERSION,
             "warnings": _build_warnings([sheet], macros)}
 
 

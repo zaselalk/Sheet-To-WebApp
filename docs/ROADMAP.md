@@ -54,9 +54,9 @@ Three ways to run a converted system:
 | Data rows parsed | 417,944 |
 | Golden header accuracy | **29/29 (100%)** |
 | Golden sheet-inclusion accuracy | 5/5 |
-| Formula agreement vs Excel cached values | **88.7%** of scorable sampled cells (9,504/10,713; 0 empty-where-Excel-has-a-value after C3.0 fallback) |
+| Formula agreement vs Excel cached values | **88.7%** of scorable sampled cells (9,507/10,716; 0 empty-where-Excel-has-a-value after C3.0 fallback) |
 | Slowest files | 20 MB sales file ≈ 129 s · flood archive ≈ 96 s · 263k-row ERP export ≈ 68 s |
-| Tests | 35 passing (unit + API + exporter + WASM-sync guard) |
+| Tests | 53 passing (unit + API + exporter + WASM-sync guard + fuzz) |
 
 Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 `RAND` (volatile/simulation), `NORM.INV`/`LOG`, `OFFSET`, `RANK.EQ`.
@@ -74,7 +74,7 @@ Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 | C4 | Formats, performance & async processing | L | 🔨 Formats + CSV + async jobs done; streaming next |
 | C5 | Relationships & data modelling | M | 🔨 Scoring + dropdown-source suggestions done |
 | C6 | Diagnostics & trust UX in Review | M | 🔨 v2 done (mismatches, override, bulk apply, trace) |
-| C7 | Hardening & release quality | M | 🔨 Upload/zip guards done; full hardening next |
+| C7 | Hardening & release quality | M | 🔨 Upload guards + fuzz/CI done; migrations next |
 
 ### Track B — Product experience
 
@@ -291,7 +291,11 @@ benchmark warning category surfaces in UI; zero silent data loss.
 **Depends on:** C1–C3 flags. **Blocks:** customer trust sign-off for C3.
 
 ### C7 — Hardening & release quality
-**Status:** Upload guardrails delivered — server-side size limit
+**Status:** Upload guardrails, schema versioning (`schema_version: 2` in
+every parse result), corrupt-input fuzz tests, and CI (pytest + WASM-sync
+guard on every push; nightly full-corpus benchmark) delivered. Remaining:
+DB schema migrations for converted systems, expanded fuzz corpus in CI.
+**Status (uploads):** Upload guardrails delivered — server-side size limit
 (`MAX_UPLOAD_MB`, default 100) and uncompressed-workbook cap
 (`MAX_UNCOMPRESSED_MB`, default 500) enforced on parse and re-import
 with 413 responses. Remaining below.
