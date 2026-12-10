@@ -5,6 +5,7 @@ type Column = {
   name: string; label: string; type: string; letter?: string;
   dropdown_values?: string[]; is_calculated?: boolean; formula?: string | null;
   formula_base_row?: number | null; is_pk?: boolean; hidden?: boolean;
+  formula_status?: string | null; fallback_cells?: number;
 };
 type TableDef = {
   sheet_name: string; table_name: string; columns: Column[];
@@ -52,6 +53,12 @@ function fmt(v: unknown): string {
   if (typeof v === 'boolean') return v ? 'Yes' : 'No';
   if (typeof v === 'number') return Number.isInteger(v) ? String(v) : v.toFixed(2);
   return String(v);
+}
+
+function formulaStatusText(status?: string | null): string {
+  if (status === 'cached_fallback') return 'Excel-cached values — recalculation limited';
+  if (status === 'unsupported') return 'cannot be recalculated yet';
+  return '';
 }
 
 const TYPES = ['text', 'integer', 'number', 'date', 'boolean', 'enum'];
@@ -419,7 +426,7 @@ function Review({ draft, onCancel, onCreated, setError }: {
                               placeholder="A, B, C" onChange={(e) => updateCol(ci, { dropdown_values: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} />
                           : <span className="meta">—</span>}
                       </td>
-                      <td>{c.is_calculated ? <code className="formula">{c.formula}</code> : <span className="meta">—</span>}</td>
+                      <td>{c.is_calculated ? <><code className="formula">{c.formula}</code>{formulaStatusText(c.formula_status) && <div className="meta">{formulaStatusText(c.formula_status)}</div>}</> : <span className="meta">—</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -790,7 +797,7 @@ function RecordForm({ app, table, editing, setEditing, onSave }: {
                 {c.is_calculated ? (
                   <>
                     <input id={`f-${c.name}`} className="input" disabled value={v === undefined || v === null ? 'will calculate on save' : String(v)} />
-                    <div className="meta mt"><code className="formula">{c.formula}</code></div>
+                    <div className="meta mt"><code className="formula">{c.formula}</code>{formulaStatusText(c.formula_status) && <span> — {formulaStatusText(c.formula_status)}</span>}</div>
                   </>
                 ) : relOptions ? (
                   <select id={`f-${c.name}`} className="input" value={String(v ?? '')} onChange={(e) => set(c.name, e.target.value)}>

@@ -4,7 +4,7 @@ type SheetResult = {
   sheet_name: string; table_name: string; header_row: number; row_count: number;
   classification?: string; segment_index?: number; range?: string | null;
   chart_count: number; suggested_include: boolean; is_lookup_source?: boolean;
-  columns: { name: string; label: string; type: string; is_pk?: boolean; is_calculated?: boolean; hidden?: boolean; formula?: string | null; dropdown_values?: string[] }[];
+  columns: { name: string; label: string; type: string; is_pk?: boolean; is_calculated?: boolean; hidden?: boolean; formula?: string | null; formula_status?: string | null; dropdown_values?: string[] }[];
   preview_rows: Record<string, unknown>[];
 };
 type ConvertResult = {
@@ -46,6 +46,12 @@ function fmtSecs(sec: number): string {
 function fmtMB(bytes: number): string {
   const mb = bytes / (1024 * 1024);
   return `${mb.toFixed(1)} MB`;
+}
+
+function formulaStatusText(status?: string | null): string {
+  if (status === 'cached_fallback') return 'Excel-cached values — recalculation limited';
+  if (status === 'unsupported') return 'cannot be recalculated yet';
+  return '';
 }
 
 export default function BrowserConverter() {
@@ -317,7 +323,7 @@ export default function BrowserConverter() {
                           <td className="mono">{c.name}{c.hidden ? <span className="meta"> · hidden</span> : null}</td>
                           <td>{c.type}</td>
                           <td>{c.type === 'enum' ? (c.dropdown_values || []).join(', ') : '—'}</td>
-                          <td>{c.is_calculated ? <code className="formula">{c.formula}</code> : '—'}</td>
+                          <td>{c.is_calculated ? <><code className="formula">{c.formula}</code>{formulaStatusText(c.formula_status) && <div className="meta">{formulaStatusText(c.formula_status)}</div>}</> : '—'}</td>
                         </tr>
                       ))}
                     </tbody>

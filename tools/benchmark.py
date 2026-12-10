@@ -92,6 +92,8 @@ def worker(path: Path, sample_limit: int) -> dict:
             "row_count": s["row_count"], "columns_count": len(s["columns"]),
             "suggested_include": s["suggested_include"],
             "calc_columns": sum(1 for c in s["columns"] if c["is_calculated"]),
+            "fallback_columns": sum(1 for c in s["columns"] if c.get("formula_status") == "cached_fallback"),
+            "unsupported_columns": sum(1 for c in s["columns"] if c.get("formula_status") == "unsupported"),
             "enum_columns": sum(1 for c in s["columns"] if c["type"] == "enum"),
             "types": dict(Counter(c["type"] for c in s["columns"])),
         })

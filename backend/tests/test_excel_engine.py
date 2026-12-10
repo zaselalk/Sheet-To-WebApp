@@ -334,3 +334,35 @@ def test_section_and_repeated_header_rows_excluded():
     parsed = _parse_wb(wb)
     sheet = parsed["sheets"][0]
     assert [r["id"] for r in sheet["rows"]] == [1, 2]
+
+
+def test_cached_value_fallback_and_unsupported_status():
+    # Inject an Excel-style cached <v> next to the first formula only, the
+    # way real Excel writes workbook files.
+    import io as _io
+    import zipfile as _zipfile
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["id", "val"])
+    ws.append([1, "=NETWORKDAYS(A2,A2)"])   # unsupported here, cached 42 injected below
+    ws.append([2, "=NETWORKDAYS(A3,A3)"])   # unsupported, no cached value
+    ws.append([3, "=A4*2"])                 # evaluated normally -> 6
+    buf = _io.BytesIO()
+    wb.save(buf)
+    zin = _zipfile.ZipFile(_io.BytesIO(buf.getvalue()))
+    items = {n: zin.read(n) for n in zin.namelist()}
+    zin.close()
+    xml = items["xl/worksheets/sheet1.xml"].decode()
+    items["xl/worksheets/sheet1.xml"] = xml.replace("</f>", "</f><v>42</v>", 1).encode()
+    out = _io.BytesIO()
+    zout = _zipfile.ZipFile(out, "w", _zipfile.ZIP_DEFLATED)
+    for name, data in items.items():
+        zout.writestr(name, data)
+    zout.close()
+    parsed = parse_workbook(out.getvalue(), "cache.xlsx")
+    sheet = parsed["sheets"][0]
+    col = next(c for c in sheet["columns"] if c["name"] == "val")
+    assert [r["val"] for r in sheet["rows"]] == [42, None, 6]
+    assert col["fallback_cells"] == 1
+    assert col["formula_status"] == "unsupported"  # one cell still unresolvable

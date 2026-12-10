@@ -54,7 +54,7 @@ Three ways to run a converted system:
 | Data rows parsed | 417,944 |
 | Golden header accuracy | **29/29 (100%)** |
 | Golden sheet-inclusion accuracy | 5/5 |
-| Formula agreement vs Excel cached values | **61.2%** of scorable sampled cells (6,561/10,719) |
+| Formula agreement vs Excel cached values | **69.1%** of scorable sampled cells (7,401/10,713; 0 empty-where-Excel-has-a-value after C3.0 fallback) |
 | Slowest files | 20 MB sales file ≈ 129 s · flood archive ≈ 96 s · 263k-row ERP export ≈ 68 s |
 | Tests | 23 passing (unit + API + exporter + WASM-sync guard) |
 
@@ -168,6 +168,11 @@ no formula-agreement regression > 1 pt.
 ### C3 — Formula engine v2
 **Goal:** ≥98% of formula cells either match Excel or are explicitly flagged —
 zero silent empties.
+
+**Status:** Milestone 3.0 delivered — cached-value fallback live
+(agreement 61.2% → 69.1%, empty-where-Excel-has-a-value 847 → 0;
+per-column `formula_status`/`fallback_cells` surfaced in Review, record
+forms, and the browser converter). Milestone 3.1 (AST parser) is next.
 
 Milestone 3.0 (quick win, first):
 - **Cached-value fallback:** dual-load (`data_only=False/True`); when the
@@ -354,7 +359,7 @@ C5 (relational model). This is the "your system, your code" export.
 
 | Wave | Content | Why first |
 |---|---|---|
-| **1 (next)** | C3.0 cached-value fallback + C2 number-format signals + C6 warnings v1 | Stops silent data loss immediately; sizes the remaining work |
+| **1 (next)** | C2 number-format signals + C6 warnings v1 (C3.0 ✅ done) | Stops silent data loss immediately; sizes the remaining work |
 | **2** | C1 segmentation (multi-table, classification basics) | Unlocks most "messy real file" failures |
 | **3** | C3 AST + top-ranked functions | Formula agreement 61% → target ≥98% |
 | **4** | C4 formats/perf/async + C5 relationships/splitting | Breadth + speed |
@@ -408,5 +413,4 @@ benchmark numbers.
 
 ---
 
-*Next step when approved: Wave 1 — cached-value fallback (C3.0), number-format
-signals (C2), and diagnostics v1 (C6), benchmarked against this baseline.*
+*Next step when approved: C2 number-format signals + C6 warnings v1 (Wave 1 remainder), then C3.1 AST parser — benchmarked against this baseline.*

@@ -525,6 +525,7 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
 
     # ---- pass 1: raw sheets, segmented into blocks --------------------------
     raw_sheets: list[dict[str, Any]] = []
+    has_formulas = False
     for ws in wb.worksheets:
         n_cols = ws.max_column or 0
         if n_cols == 0:
@@ -546,6 +547,8 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                 "values": values,
                 "formulas": [_is_formula(v) for v in values],
             }
+            if any(entries_by_row[r]["formulas"]):
+                has_formulas = True
         if not entries_by_row:
             # Chart-only / empty sheet: emit one empty segment so it stays
             # visible (and excludable) in Review instead of vanishing.
@@ -618,6 +621,16 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                 "is_lookup_source": ws.title in ref_sheets and len(keep) <= 2,
             })
 
+    # Cached-values workbook (C3.0 fallback): Excel's last-calculated results,
+    # used only where our evaluator cannot compute a cell. Skipped entirely
+    # for formula-free workbooks (avoids a second full load).
+    wb_cached = None
+    if has_formulas:
+        try:
+            wb_cached = load_workbook(io.BytesIO(data), data_only=True)
+        except Exception:
+            wb_cached = None
+
     # ---- pass 2: evaluate formulas -----------------------------------------
     tables_ctx: dict[str, list[dict[str, Any]]] = {}
     for rs in raw_sheets:
@@ -641,6 +654,10 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
         letters = [get_column_letter(i + 1) for i in keep]
         rows: list[dict[str, Any]] = []
         col_formula: dict[int, tuple[str, int]] = {}  # keep_idx pos -> (formula, base_row)
+        col_fallback: dict[int, int] = {}
+        col_unsupported: dict[int, int] = {}
+        cached_ws = (wb_cached[rs["sheet_name"]]
+                     if wb_cached is not None and rs["sheet_name"] in wb_cached.sheetnames else None)
         for rw in rs["raw_rows"]:
             ctx = {
                 "by_letter": rw["by_letter"],
@@ -657,7 +674,16 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                 raw = rw["values"][ci]
                 if _is_formula(raw):
                     col_formula.setdefault(pos, (raw, rw["excel_row"]))
-                    row[headers[pos]] = _norm_value(fx.evaluate(raw, ctx))
+                    evaluated = fx.evaluate(raw, ctx)
+                    if evaluated is None or (isinstance(evaluated, str) and evaluated.startswith("#")):
+                        cached_val = (cached_ws.cell(row=rw["excel_row"], column=ci + 1).value
+                                      if cached_ws is not None else None)
+                        if cached_val is not None and not (isinstance(cached_val, str) and cached_val.startswith("#")):
+                            evaluated = cached_val
+                            col_fallback[pos] = col_fallback.get(pos, 0) + 1
+                        else:
+                            col_unsupported[pos] = col_unsupported.get(pos, 0) + 1
+                    row[headers[pos]] = _norm_value(evaluated)
                 else:
                     row[headers[pos]] = _norm_value(raw)
             rows.append(row)
@@ -722,6 +748,11 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                     ctype = "date"
             if dropdown:
                 ctype = "enum"
+            if is_formula_col:
+                formula_status = ("unsupported" if col_unsupported.get(pos)
+                                  else "cached_fallback" if col_fallback.get(pos) else "evaluated")
+            else:
+                formula_status = None
             columns.append({
                 "name": headers[pos],
                 "label": headers[pos],
@@ -732,6 +763,8 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                 "hidden": get_column_letter(ci + 1) in (rs.get("hidden_cols") or set()),
                 "formula": formula_text,
                 "formula_base_row": base_row,
+                "formula_status": formula_status,
+                "fallback_cells": int(col_fallback.get(pos, 0)),
                 "is_pk": False,
             })
         # PK suggestion: *_id / id column that is unique & non-null, else first unique col
@@ -812,7 +845,8 @@ def _parse_csv(data: bytes, filename: str, macros: list[str]) -> dict[str, Any]:
             is_pk = pk_done = True
         columns.append({"name": h, "label": h, "type": _infer_type(vals), "letter": "",
                         "dropdown_values": [], "is_calculated": False,
-                        "formula": None, "formula_base_row": None, "is_pk": is_pk})
+                        "formula": None, "formula_base_row": None,
+                        "formula_status": None, "fallback_cells": 0, "is_pk": is_pk})
     sheet = {"sheet_name": "Sheet1", "table_name": "sheet1", "header_row": 1,
              "segment_index": 1, "range": None, "classification": "data",
              "columns": columns, "rows": rows, "row_count": len(rows),
