@@ -71,7 +71,7 @@ Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 | C1 | Sheet segmentation & understanding | L | 🔨 In progress (slices 1–3 done) |
 | C2 | Type inference & data quality v2 | M | ✅ Done |
 | C3 | Formula engine v2 (incl. cached-value fallback) | L | ⬜ Next |
-| C4 | Formats, performance & async processing | L | 🔨 Formats + CSV sniffing done; perf/async next |
+| C4 | Formats, performance & async processing | L | 🔨 Formats + CSV + async jobs done; streaming next |
 | C5 | Relationships & data modelling | M | 🔨 Scoring + dropdown-source suggestions done |
 | C6 | Diagnostics & trust UX in Review | M | 🔨 v2 done (mismatches, override, bulk apply, trace) |
 | C7 | Hardening & release quality | M | 🔨 Upload/zip guards done; full hardening next |
@@ -216,11 +216,12 @@ report. **Depends on:** C0 (oracle), C2 (dates likely first).
 ### C4 — Formats, performance & async processing
 **Goal:** accept the file landscape, and never block a user on a huge workbook.
 
-**Status:** Formats + CSV sniffing delivered — `.xls/.xlsb/.ods`
+**Status:** Formats + CSV + async jobs delivered — `.xls/.xlsb/.ods`
 values-only adapters (with `legacy_format_values_only` warning), CSV
-encoding (UTF-8/Latin-1) and delimiter sniffing incl. semicolon locales.
-Remaining: streaming large-workbook path, async parse jobs, browser
-self-hosted assets (P4).
+encoding (UTF-8/Latin-1) and delimiter sniffing incl. semicolon locales,
+and server parse jobs (`POST /api/parse/jobs` + polling; the UI routes
+files >2 MB through them). Remaining: streaming large-workbook path,
+browser self-hosted assets (P4).
 
 Tasks:
 - Readers for `.xls` (values-only), `.xlsb`, `.ods` behind one adapter

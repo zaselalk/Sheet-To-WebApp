@@ -5,7 +5,10 @@ import csv
 import io
 import json
 import os
+import time
+import uuid
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -370,20 +373,12 @@ def _check_upload_size(data: bytes, filename: str) -> None:
             raise HTTPException(413, f"Workbook expands beyond the {MAX_UNCOMPRESSED_MB} MB safety limit")
 
 
-@app.post("/api/parse")
-async def parse_upload(file: UploadFile = File(...), user: User = Depends(current_user),
-                       db: Session = Depends(get_db)):
-    if STANDALONE:
-        raise HTTPException(403, "Creating new systems is disabled on this standalone system (Excel re-import sync still works).")
-    if not file.filename or not file.filename.lower().endswith(ALLOWED_EXT):
-        raise HTTPException(400, "Please upload an .xlsx, .xlsm, .xls, .xlsb, .ods or .csv file")
-    data = await file.read()
-    _check_upload_size(data, file.filename)
+def _process_parse(db: Session, user: User, data: bytes, filename: str) -> dict:
     try:
-        parsed = parse_workbook(data, file.filename)
+        parsed = parse_workbook(data, filename)
     except Exception as exc:  # corrupt / unsupported workbook
         raise HTTPException(400, f"Could not read this file: {exc}")
-    draft = DraftParse(owner_id=user.id, filename=file.filename,
+    draft = DraftParse(owner_id=user.id, filename=filename,
                        schema=parsed, rows={s["table_name"]: s["rows"] for s in parsed["sheets"]})
     db.add(draft)
     db.commit()
@@ -397,6 +392,72 @@ async def parse_upload(file: UploadFile = File(...), user: User = Depends(curren
             "sheets": sheets, "relationships": parsed["relationships"],
             "split_proposals": parsed.get("split_proposals", []),
             "warnings": parsed.get("warnings", [])}
+
+
+_parse_jobs: dict[str, dict] = {}
+_parse_executor = ThreadPoolExecutor(max_workers=2)
+
+
+def _run_parse_job(job_id: str, user_id: int, data: bytes, filename: str) -> None:
+    job = _parse_jobs.get(job_id)
+    if job is None:
+        return
+    job["status"] = "running"
+    db = SessionLocal()
+    try:
+        user = db.get(User, user_id)
+        result = _process_parse(db, user, data, filename)
+        job.update(status="done", result=result, error=None)
+    except Exception as exc:
+        db.rollback()
+        job.update(status="error", error=f"{type(exc).__name__}: {exc}"[:500])
+    finally:
+        db.close()
+
+
+def _enqueue_parse(user: User, data: bytes, filename: str) -> str:
+    now = time.time()
+    for jid in [j for j, job in _parse_jobs.items()
+                if job["status"] in ("done", "error") and now - job.get("created", now) > 3600]:
+        _parse_jobs.pop(jid, None)
+    job_id = uuid.uuid4().hex
+    _parse_jobs[job_id] = {"status": "queued", "user_id": user.id, "filename": filename,
+                           "created": now, "result": None, "error": None}
+    _parse_executor.submit(_run_parse_job, job_id, user.id, data, filename)
+    return job_id
+
+
+@app.post("/api/parse")
+async def parse_upload(file: UploadFile = File(...), user: User = Depends(current_user),
+                       db: Session = Depends(get_db)):
+    if STANDALONE:
+        raise HTTPException(403, "Creating new systems is disabled on this standalone system (Excel re-import sync still works).")
+    if not file.filename or not file.filename.lower().endswith(ALLOWED_EXT):
+        raise HTTPException(400, "Please upload an .xlsx, .xlsm, .xls, .xlsb, .ods or .csv file")
+    data = await file.read()
+    _check_upload_size(data, file.filename)
+    return _process_parse(db, user, data, file.filename)
+
+
+@app.post("/api/parse/jobs", status_code=202)
+async def parse_job_upload(file: UploadFile = File(...), user: User = Depends(current_user)):
+    if STANDALONE:
+        raise HTTPException(403, "Creating new systems is disabled on this standalone system (Excel re-import sync still works).")
+    if not file.filename or not file.filename.lower().endswith(ALLOWED_EXT):
+        raise HTTPException(400, "Please upload an .xlsx, .xlsm, .xls, .xlsb, .ods or .csv file")
+    data = await file.read()
+    _check_upload_size(data, file.filename)
+    job_id = _enqueue_parse(user, data, file.filename)
+    return {"job_id": job_id, "status": "queued"}
+
+
+@app.get("/api/parse/jobs/{job_id}")
+def parse_job_status(job_id: str, user: User = Depends(current_user)):
+    job = _parse_jobs.get(job_id)
+    if not job or job["user_id"] != user.id:
+        raise HTTPException(404, "Parse job not found")
+    return {"job_id": job_id, "status": job["status"], "error": job.get("error"),
+            "result": job.get("result")}
 
 
 @app.post("/api/apps/from-draft")

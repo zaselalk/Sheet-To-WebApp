@@ -144,6 +144,28 @@ def test_upload_size_guard(monkeypatch):
     assert r.status_code == 413
 
 
+def test_parse_job_flow(owner):
+    import time as _time
+    data = (SAMPLES / "01_inventory.xlsx").read_bytes()
+    r = client.post("/api/parse/jobs", headers=auth_headers(owner["token"]),
+                    files={"file": ("01_inventory.xlsx", data)})
+    assert r.status_code == 202, r.text
+    job_id = r.json()["job_id"]
+    result = None
+    for _ in range(50):
+        r = client.get(f"/api/parse/jobs/{job_id}", headers=auth_headers(owner["token"]))
+        assert r.status_code == 200
+        body = r.json()
+        if body["status"] == "done":
+            result = body["result"]
+            break
+        assert body["status"] in ("queued", "running"), body
+        _time.sleep(0.1)
+    assert result is not None
+    assert result["draft_id"]
+    assert client.get("/api/parse/jobs/nope", headers=auth_headers(owner["token"])).status_code == 404
+
+
 def test_classification_override_ignore_excludes_sheet(owner):
     data = (SAMPLES / "01_inventory.xlsx").read_bytes()
     r = client.post("/api/parse", headers=auth_headers(owner["token"]),

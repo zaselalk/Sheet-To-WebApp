@@ -138,6 +138,22 @@ export default function App() {
     setBusy(true); setError('');
     try {
       const fd = new FormData(); fd.append('file', file);
+      if (file.size > 2 * 1024 * 1024) {
+        // Large workbook: async server parse job with polling (C4)
+        const jobRes = await fetch('/api/parse/jobs', { method: 'POST', headers: { Authorization: `Bearer ${getToken()}` }, body: fd });
+        const jobData = await jobRes.json();
+        if (!jobRes.ok) throw new Error(jobData.detail || 'Could not start parse job');
+        let job = null;
+        for (let i = 0; i < 600; i++) {
+          await new Promise((r) => setTimeout(r, 1000));
+          job = await api(`/api/parse/jobs/${jobData.job_id}`);
+          if (job.status === 'done') break;
+          if (job.status === 'error') throw new Error(job.error || 'Parse failed');
+        }
+        if (!job || job.status !== 'done') throw new Error('Parsing timed out — try again or use a smaller file');
+        setDraft(job.result as Draft); setView('review');
+        return;
+      }
       const res = await fetch('/api/parse', { method: 'POST', headers: { Authorization: `Bearer ${getToken()}` }, body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Parse failed');
