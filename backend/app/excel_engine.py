@@ -1251,6 +1251,8 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
         col_fallback: dict[int, int] = {}
         col_unsupported: dict[int, int] = {}
         col_mismatch: dict[int, int] = {}
+        mismatch_cells: list[dict[str, Any]] = []
+        col_cached: dict[int, dict[int, Any]] = {}
         cached_ws = (wb_cached[rs["sheet_name"]]
                      if wb_cached is not None and rs["sheet_name"] in wb_cached.sheetnames else None)
         for rw in rs["raw_rows"]:
@@ -1278,6 +1280,8 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                                   if cached_ws is not None else None)
                     has_cached = (cached_val is not None
                                   and not (isinstance(cached_val, str) and cached_val.startswith("#")))
+                    if has_cached:
+                        col_cached.setdefault(pos, {})[len(rows)] = _norm_value(cached_val)
                     if evaluated is None or (isinstance(evaluated, str) and evaluated.startswith("#")):
                         if has_cached:
                             evaluated = cached_val
@@ -1286,6 +1290,12 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                             col_unsupported[pos] = col_unsupported.get(pos, 0) + 1
                     elif has_cached and not _values_match(evaluated, cached_val):
                         col_mismatch[pos] = col_mismatch.get(pos, 0) + 1
+                        if len(mismatch_cells) < 500:
+                            mismatch_cells.append({
+                                "row_index": len(rows), "column": headers[pos],
+                                "cached": _norm_value(cached_val),
+                                "evaluated": _norm_value(evaluated),
+                            })
                     row[headers[pos]] = _norm_value(evaluated)
                 else:
                     row[headers[pos]] = _norm_value(raw)
@@ -1309,6 +1319,9 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                 letters = [""] * len(headers)
                 keep = list(range(len(headers)))
                 col_formula = {}
+                col_mismatch = {}
+                mismatch_cells = []
+                col_cached = {}
                 converted_form = True
 
         columns: list[dict[str, Any]] = []
@@ -1437,6 +1450,11 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                 and (classification not in ("notes", "form") or converted_form)
             ),
             "composite_key_candidates": _composite_key_candidates(columns, rows),
+            "mismatch_cells": mismatch_cells,
+            "excel_values": {
+                headers[pos]: [col_cached.get(pos, {}).get(i) for i in range(len(rows))]
+                for pos in col_cached if col_mismatch.get(pos)
+            },
             "is_lookup_source": rs["is_lookup_source"],
         })
 

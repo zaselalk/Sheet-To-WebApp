@@ -624,6 +624,11 @@ def test_cached_mismatch_counted():
     assert sheet["rows"][0]["val"] == 2  # evaluator wins over wrong cache
     assert col["cached_mismatches"] == 1
     assert any(w["code"] == "cached_mismatch" for w in parsed["warnings"])
+    # Per-cell detail for Review highlighting + aligned Excel values for the
+    # "use Excel values (static)" choice (C6).
+    assert sheet["mismatch_cells"] == [
+        {"row_index": 0, "column": "val", "cached": 999, "evaluated": 2}]
+    assert sheet["excel_values"]["val"][0] == 999
 
 
 def test_previous_row_chain_long():

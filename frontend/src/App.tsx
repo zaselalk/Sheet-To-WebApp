@@ -8,8 +8,10 @@ type Column = {
   formula_status?: string | null; fallback_cells?: number; cached_mismatches?: number;
   confidence?: number; warning?: string | null;
 };
+type MismatchCell = { row_index: number; column: string; cached: unknown; evaluated: unknown };
 type TableDef = {
   sheet_name: string; table_name: string; columns: Column[];
+  mismatch_cells?: MismatchCell[]; excel_values?: Record<string, unknown[]>;
   relationships?: Rel[]; row_count?: number; suggested_include?: boolean;
   classification?: string; segment_index?: number; range?: string | null;
   is_lookup_source?: boolean; preview_rows?: Record<string, unknown>[];
@@ -360,6 +362,7 @@ function Review({ draft, onCancel, onCreated, setError }: {
   const [err, setErr] = useState('');
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const [acceptedSplits, setAcceptedSplits] = useState<Record<string, boolean>>({});
+  const [staticCols, setStaticCols] = useState<Record<string, boolean>>({});
 
   const sheet = sheets[tab];
   const dupSheetNames = new Set(
@@ -398,6 +401,9 @@ function Review({ draft, onCancel, onCreated, setError }: {
         sheets: sheets.map((s) => ({ ...s, preview_rows: undefined, classification_override: overrides[s.table_name] || undefined })),
         relationships: rels.filter((r) => r.include),
         split_proposals: (draft.split_proposals || []).filter((p) => acceptedSplits[p.source_table]),
+        static_columns: Object.fromEntries(
+          sheets.map((s) => [s.table_name, s.columns.filter((c) => staticCols[`${s.table_name}:${c.name}`]).map((c) => c.name)])
+            .filter(([, cols]) => cols.length > 0)),
       };
       const a = await api('/api/apps/from-draft', { method: 'POST', body: JSON.stringify(payload) });
       onCreated(a as never);
@@ -493,7 +499,15 @@ function Review({ draft, onCancel, onCreated, setError }: {
                               placeholder="A, B, C" onChange={(e) => updateCol(ci, { dropdown_values: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} />
                           : <span className="meta">—</span>}
                       </td>
-                      <td>{c.is_calculated ? <><code className="formula">{c.formula}</code>{(formulaStatusText(c.formula_status) || c.cached_mismatches) && <div className="meta">{[formulaStatusText(c.formula_status), c.cached_mismatches ? `${c.cached_mismatches} differ from Excel` : ''].filter(Boolean).join(' · ')}</div>}</> : <span className="meta">—</span>}</td>
+                      <td>{c.is_calculated ? <><code className="formula">{c.formula}</code>{(formulaStatusText(c.formula_status) || c.cached_mismatches) && <div className="meta">{[formulaStatusText(c.formula_status), c.cached_mismatches ? `${c.cached_mismatches} differ from Excel` : ''].filter(Boolean).join(' · ')}</div>}{(c.cached_mismatches ?? 0) > 0 && (
+                        <label className="meta" style={{ display: 'block', marginTop: 4 }}>Values:{' '}
+                          <select className="input" style={{ width: 'auto', display: 'inline-block', padding: '2px 6px' }}
+                            value={staticCols[`${sheet.table_name}:${c.name}`] ? 'static' : 'formula'}
+                            onChange={(e) => setStaticCols((p) => ({ ...p, [`${sheet.table_name}:${c.name}`]: e.target.value === 'static' }))}>
+                            <option value="formula">Keep formula</option>
+                            <option value="static">Use Excel values (static)</option>
+                          </select>
+                        </label>)}</> : <span className="meta">—</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -503,12 +517,17 @@ function Review({ draft, onCancel, onCreated, setError }: {
             {sheet.preview_rows && sheet.preview_rows.length > 0 && (
               <>
                 <h4 style={{ margin: '18px 0 8px' }}>Data preview (first {Math.min(10, sheet.preview_rows.length)} rows)</h4>
+                {(sheet.mismatch_cells?.length ?? 0) > 0 && <p className="meta">Highlighted cells differ from Excel's cached values — hover for both values, or switch that column to “Use Excel values” above.</p>}
                 <div className="preview-scroll">
                   <table className="data">
                     <thead><tr>{sheet.columns.map((c) => <th key={c.name}>{c.label}</th>)}</tr></thead>
                     <tbody>
                       {sheet.preview_rows.slice(0, 10).map((r, ri) => (
-                        <tr key={ri}>{sheet.columns.map((c) => <td key={c.name}>{fmt(r[c.name])}</td>)}</tr>
+                        <tr key={ri}>{sheet.columns.map((c) => {
+                          const mm = sheet.mismatch_cells?.find((m) => m.row_index === ri && m.column === c.name);
+                          return <td key={c.name} style={mm ? { background: '#fef3c7' } : undefined}
+                            title={mm ? `Formula gives ${fmt(mm.evaluated)} — Excel had ${fmt(mm.cached)}` : undefined}>{fmt(r[c.name])}</td>;
+                        })}</tr>
                       ))}
                     </tbody>
                   </table>

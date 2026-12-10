@@ -56,7 +56,7 @@ Three ways to run a converted system:
 | Golden sheet-inclusion accuracy | 5/5 |
 | Formula agreement vs Excel cached values | **88.7%** of scorable sampled cells (9,507/10,716; 0 empty-where-Excel-has-a-value after C3.0 fallback) |
 | Slowest files | 20 MB sales file ≈ 129 s · flood archive ≈ 96 s · 263k-row ERP export ≈ 68 s |
-| Tests | 57 passing (unit + API + exporter + WASM-sync guard + fuzz) |
+| Tests | 58 passing (unit + API + exporter + WASM-sync guard + fuzz) |
 
 Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 `RAND` (volatile/simulation), `NORM.INV`/`LOG`, `OFFSET`, `RANK.EQ`.
@@ -73,7 +73,7 @@ Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 | C3 | Formula engine v2 (incl. cached-value fallback) | L | 🔨 Core done (AST, structured refs, dynamic arrays basic) |
 | C4 | Formats, performance & async processing | L | 🔨 Formats + CSV + async jobs done; streaming next |
 | C5 | Relationships & data modelling | M | 🔨 Scoring + dropdown-source suggestions done |
-| C6 | Diagnostics & trust UX in Review | M | 🔨 v2 done (mismatches, override, bulk apply, trace) |
+| C6 | Diagnostics & trust UX in Review | M | ✅ Done (per-cell mismatch highlighting + static choice) |
 | C7 | Hardening & release quality | M | 🔨 Upload guards + fuzz/CI done; migrations next |
 
 ### Track B — Product experience
@@ -280,8 +280,10 @@ no regression to C0 golden scores. **Depends on:** C1, C2.
 cached-mismatch counts (`cached_mismatches`, in Review + record forms),
 sheet-classification override (incl. Ignore) honoured on create,
 bulk type apply for same-named columns, and a formula trace in record
-forms (“Uses: …” precedents with current values). Remaining: per-cell
-mismatch highlighting in the preview grid.
+forms (“Uses: …” precedents with current values), per-cell mismatch
+highlighting in the preview grid (hover shows formula vs Excel value), and
+a per-column “Keep formula / Use Excel values (static)” choice applied on
+create from the draft's aligned `excel_values`. **C6 complete.**
 
 Tasks:
 - Parse report in the draft payload: `warnings[]` with codes (unsupported

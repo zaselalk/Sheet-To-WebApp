@@ -215,6 +215,50 @@ def test_split_proposal_applied_on_create(owner):
     assert r.json()["total"] == 2
 
 
+def test_static_columns_use_excel_values(owner):
+    # Workbook whose cached value for B2 (999) disagrees with the formula
+    # (=A2*2 -> 2). Choosing "use Excel values" must import 999 statically.
+    import io as _io
+    import zipfile as _zipfile
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["id", "val"])
+    ws.append([1, "=A2*2"])
+    ws.append([2, "=A3*2"])
+    buf = _io.BytesIO()
+    wb.save(buf)
+    zin = _zipfile.ZipFile(_io.BytesIO(buf.getvalue()))
+    items = {n: zin.read(n) for n in zin.namelist()}
+    zin.close()
+    xml = items["xl/worksheets/sheet1.xml"].decode()
+    items["xl/worksheets/sheet1.xml"] = xml.replace("</f>", "</f><v>999</v>", 1).encode()
+    out = _io.BytesIO()
+    zout = _zipfile.ZipFile(out, "w", _zipfile.ZIP_DEFLATED)
+    for nme, data in items.items():
+        zout.writestr(nme, data)
+    zout.close()
+    r = client.post("/api/parse", headers=auth_headers(owner["token"]),
+                    files={"file": ("mismatch.xlsx", out.getvalue())})
+    assert r.status_code == 200, r.text
+    draft = r.json()
+    assert draft["sheets"][0]["mismatch_cells"]
+    tname = draft["sheets"][0]["table_name"]
+    r = client.post("/api/apps/from-draft", headers=auth_headers(owner["token"]), json={
+        "draft_id": draft["draft_id"], "app_name": "Static Test",
+        "sheets": draft["sheets"], "relationships": draft["relationships"],
+        "static_columns": {tname: ["val"]}})
+    assert r.status_code == 200, r.text
+    table = r.json()["tables"][0]
+    val_col = next(c for c in table["columns"] if c["name"] == "val")
+    assert not val_col.get("is_calculated")
+    app_id = r.json()["id"]
+    r = client.get(f"/api/apps/{app_id}/tables/{tname}/records", headers=auth_headers(owner["token"]))
+    assert r.status_code == 200, r.text
+    vals = [row["data"]["val"] for row in r.json()["records"]]
+    assert 999 in vals
+
+
 def test_dashboard_chart_sums_measure_per_group(made_app):
     made, token = made_app
     r = client.get(f"/api/apps/{made['id']}/dashboard", headers=auth_headers(token))

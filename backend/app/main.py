@@ -533,6 +533,31 @@ def create_from_draft(body: dict, user: User = Depends(current_user), db: Sessio
             "reason": "Split proposal accepted in Review", "score": 1.0,
         })
 
+    # C6: per-column choice "use Excel values (static)" for columns whose
+    # evaluator results mismatch Excel's cached values. Values come from the
+    # trusted draft schema (aligned lists), never from the client payload.
+    static_columns = body.get("static_columns") or {}
+    if isinstance(static_columns, dict) and static_columns:
+        schema_sheets = {s.get("table_name"): s for s in (schema.get("sheets") or [])}
+        for s in final_sheets:
+            tname = s.get("table_name")
+            wanted = set(static_columns.get(tname) or [])
+            if not wanted or tname not in included_tables:
+                continue
+            ev_map = (schema_sheets.get(tname) or {}).get("excel_values") or {}
+            table_rows = rows_by_table.get(tname) or []
+            for col in s.get("columns") or []:
+                cname = col.get("name")
+                if cname not in wanted or cname not in ev_map:
+                    continue
+                aligned = ev_map[cname]
+                for i, r in enumerate(table_rows):
+                    if i < len(aligned) and aligned[i] is not None:
+                        r[cname] = aligned[i]
+                col["is_calculated"] = False
+                col["formula"] = None
+                col["formula_status"] = None
+
     the_app = App(owner_id=user.id, name=name, source_filename=draft.filename,
                   macro_detected=bool(schema.get("macro_detected")))
     db.add(the_app)
