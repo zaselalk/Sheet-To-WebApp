@@ -537,6 +537,35 @@ def test_csv_encoding_and_delimiter_sniffing():
     assert sheet["rows"][1]["amount"] == 750.0
 
 
+def test_cached_mismatch_counted():
+    import io as _io
+    import zipfile as _zipfile
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["id", "val"])
+    ws.append([1, "=A2*2"])
+    ws.append([2, "=A3*2"])
+    buf = _io.BytesIO()
+    wb.save(buf)
+    zin = _zipfile.ZipFile(_io.BytesIO(buf.getvalue()))
+    items = {n: zin.read(n) for n in zin.namelist()}
+    zin.close()
+    xml = items["xl/worksheets/sheet1.xml"].decode()
+    items["xl/worksheets/sheet1.xml"] = xml.replace("</f>", "</f><v>999</v>", 1).encode()
+    out = _io.BytesIO()
+    zout = _zipfile.ZipFile(out, "w", _zipfile.ZIP_DEFLATED)
+    for name, data in items.items():
+        zout.writestr(name, data)
+    zout.close()
+    parsed = parse_workbook(out.getvalue(), "mismatch.xlsx")
+    sheet = parsed["sheets"][0]
+    col = next(c for c in sheet["columns"] if c["name"] == "val")
+    assert sheet["rows"][0]["val"] == 2  # evaluator wins over wrong cache
+    assert col["cached_mismatches"] == 1
+    assert any(w["code"] == "cached_mismatch" for w in parsed["warnings"])
+
+
 def test_previous_row_chain_long():
     # B3=B2*2, B4=B3*2, ... — with row-order memoised evaluation the whole
     # chain resolves exactly; a per-cell recursion cap truncated it at ~6.

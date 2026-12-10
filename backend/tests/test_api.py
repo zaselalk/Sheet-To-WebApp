@@ -144,6 +144,22 @@ def test_upload_size_guard(monkeypatch):
     assert r.status_code == 413
 
 
+def test_classification_override_ignore_excludes_sheet(owner):
+    data = (SAMPLES / "01_inventory.xlsx").read_bytes()
+    r = client.post("/api/parse", headers=auth_headers(owner["token"]),
+                    files={"file": ("01_inventory.xlsx", data)})
+    assert r.status_code == 200, r.text
+    draft = r.json()
+    for s in draft["sheets"]:
+        if s["sheet_name"] == "Products":
+            s["classification_override"] = "ignore"
+    r = client.post("/api/apps/from-draft", headers=auth_headers(owner["token"]), json={
+        "draft_id": draft["draft_id"], "app_name": "Override Test",
+        "sheets": draft["sheets"], "relationships": draft["relationships"]})
+    assert r.status_code == 200, r.text
+    assert {t["table_name"] for t in r.json()["tables"]} == {"suppliers"}
+
+
 def test_dashboard_chart_sums_measure_per_group(made_app):
     made, token = made_app
     r = client.get(f"/api/apps/{made['id']}/dashboard", headers=auth_headers(token))

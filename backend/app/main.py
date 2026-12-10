@@ -409,7 +409,15 @@ def create_from_draft(body: dict, user: User = Depends(current_user), db: Sessio
     schema = draft.schema
     final_sheets = body.get("sheets") or []
     final_rels = body.get("relationships") or []
-    included_tables = {s.get("table_name") for s in final_sheets if s.get("suggested_include", True)}
+    def _sheet_included(s) -> bool:
+        ov = s.get("classification_override")
+        if ov == "ignore":
+            return False
+        if ov:
+            return True
+        return bool(s.get("suggested_include", True))
+
+    included_tables = {s.get("table_name") for s in final_sheets if _sheet_included(s)}
     if not included_tables:
         raise HTTPException(400, "Select at least one sheet to create the system from")
 

@@ -5,7 +5,7 @@ type Column = {
   name: string; label: string; type: string; letter?: string;
   dropdown_values?: string[]; is_calculated?: boolean; formula?: string | null;
   formula_base_row?: number | null; is_pk?: boolean; hidden?: boolean;
-  formula_status?: string | null; fallback_cells?: number;
+  formula_status?: string | null; fallback_cells?: number; cached_mismatches?: number;
   confidence?: number; warning?: string | null;
 };
 type TableDef = {
@@ -341,6 +341,7 @@ function Review({ draft, onCancel, onCreated, setError }: {
   const [rels, setRels] = useState<(Rel & { include: boolean })[]>(draft.relationships.map((r) => ({ ...r, include: true })));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [overrides, setOverrides] = useState<Record<string, string>>({});
 
   const sheet = sheets[tab];
   const dupSheetNames = new Set(
@@ -360,13 +361,23 @@ function Review({ draft, onCancel, onCreated, setError }: {
   const setType = (idx: number, type: string) => {
     updateCol(idx, { type, dropdown_values: type === 'enum' ? (sheet.columns[idx].dropdown_values?.length ? sheet.columns[idx].dropdown_values : []) : sheet.columns[idx].dropdown_values });
   };
+  const applyTypeEverywhere = (idx: number) => {
+    const src = sheets[tab].columns[idx];
+    if (!src) return;
+    setSheets((prev) => prev.map((s, si) => si === tab ? s : {
+      ...s,
+      columns: s.columns.map((c) => c.name === src.name
+        ? { ...c, type: src.type, dropdown_values: src.dropdown_values }
+        : c),
+    }));
+  };
 
   const create = async () => {
     setBusy(true); setErr('');
     try {
       const payload = {
         draft_id: draft.draft_id, app_name: appName,
-        sheets: sheets.map((s) => ({ ...s, preview_rows: undefined })),
+        sheets: sheets.map((s) => ({ ...s, preview_rows: undefined, classification_override: overrides[s.table_name] || undefined })),
         relationships: rels.filter((r) => r.include),
       };
       const a = await api('/api/apps/from-draft', { method: 'POST', body: JSON.stringify(payload) });
@@ -422,6 +433,20 @@ function Review({ draft, onCancel, onCreated, setError }: {
               Include this sheet as a table
               {sheet.is_lookup_source && <span className="meta">— looks like a dropdown source list; leave off unless you want it as data</span>}
             </label>
+            <div className="field" style={{ maxWidth: 300 }}>
+              <label>Sheet type override</label>
+              <select className="input" value={overrides[sheet.table_name] || ''}
+                onChange={(e) => setOverrides((p) => ({ ...p, [sheet.table_name]: e.target.value }))}>
+                <option value="">Auto ({sheet.classification || 'data'})</option>
+                <option value="data">Data table</option>
+                <option value="report">Report / pivot output</option>
+                <option value="dashboard">Dashboard</option>
+                <option value="lookup">Lookup list</option>
+                <option value="notes">Notes</option>
+                <option value="form">Form</option>
+                <option value="ignore">Ignore sheet</option>
+              </select>
+            </div>
 
             <div className="tablewrap review-table">
               <table className="data">
@@ -439,6 +464,9 @@ function Review({ draft, onCancel, onCreated, setError }: {
                         {typeof c.confidence === 'number' && (
                           <div className="meta" title={c.warning || undefined}>{Math.round(c.confidence * 100)}% match{c.warning ? ' · mixed data?' : ''}</div>
                         )}
+                        {sheets.length > 1 && (
+                          <button className="btn small danger-ghost" title="Apply this type to columns with the same name in other sheets" onClick={() => applyTypeEverywhere(ci)}>⧉ all sheets</button>
+                        )}
                       </td>
                       <td>
                         {c.type === 'enum'
@@ -446,7 +474,7 @@ function Review({ draft, onCancel, onCreated, setError }: {
                               placeholder="A, B, C" onChange={(e) => updateCol(ci, { dropdown_values: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} />
                           : <span className="meta">—</span>}
                       </td>
-                      <td>{c.is_calculated ? <><code className="formula">{c.formula}</code>{formulaStatusText(c.formula_status) && <div className="meta">{formulaStatusText(c.formula_status)}</div>}</> : <span className="meta">—</span>}</td>
+                      <td>{c.is_calculated ? <><code className="formula">{c.formula}</code>{(formulaStatusText(c.formula_status) || c.cached_mismatches) && <div className="meta">{[formulaStatusText(c.formula_status), c.cached_mismatches ? `${c.cached_mismatches} differ from Excel` : ''].filter(Boolean).join(' · ')}</div>}</> : <span className="meta">—</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -796,6 +824,23 @@ function RecordForm({ app, table, editing, setEditing, onSave }: {
 
   const set = (name: string, v: unknown) => setEditing({ ...editing, data: { ...editing.data, [name]: v } });
 
+  const traceFor = (c: Column): string | null => {
+    if (!c.formula) return null;
+    const rangeMatch = c.formula.match(/([A-Z]+)(\d+):([A-Z]+)(\d+)/i);
+    const cleaned = c.formula.replace(/([A-Z]+)(\d+):([A-Z]+)(\d+)/gi, '');
+    const refs = [...cleaned.matchAll(/(?<![A-Za-z0-9_!])([A-Z]+)(\d+)/gi)].map((m) => m[1].toUpperCase());
+    const byLetter: Record<string, Column> = {};
+    for (const col of table.columns) {
+      if (col.letter) byLetter[col.letter.toUpperCase()] = col;
+    }
+    const parts = [...new Set(refs)]
+      .map((l) => byLetter[l])
+      .filter(Boolean)
+      .map((col) => `${col.label || col.name}: ${fmt(editing.data[col.name])}`);
+    if (rangeMatch) parts.push(`range ${rangeMatch[0]} (source rows)`);
+    return parts.length ? `Uses: ${parts.join(' · ')}` : null;
+  };
+
   const save = async () => {
     try { await onSave(); }
     catch (e) { setErr(String((e as Error).message)); }
@@ -817,7 +862,7 @@ function RecordForm({ app, table, editing, setEditing, onSave }: {
                 {c.is_calculated ? (
                   <>
                     <input id={`f-${c.name}`} className="input" disabled value={v === undefined || v === null ? 'will calculate on save' : String(v)} />
-                    <div className="meta mt"><code className="formula">{c.formula}</code>{formulaStatusText(c.formula_status) && <span> — {formulaStatusText(c.formula_status)}</span>}</div>
+                    <div className="meta mt"><code className="formula">{c.formula}</code>{formulaStatusText(c.formula_status) && <span> — {formulaStatusText(c.formula_status)}</span>}{(c.cached_mismatches ?? 0) > 0 && <span> · {c.cached_mismatches} differ from Excel</span>}{traceFor(c) && <div style={{ marginTop: 2 }}>{traceFor(c)}</div>}</div>
                   </>
                 ) : relOptions ? (
                   <select id={`f-${c.name}`} className="input" value={String(v ?? '')} onChange={(e) => set(c.name, e.target.value)}>

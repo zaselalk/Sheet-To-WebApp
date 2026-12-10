@@ -50,6 +50,16 @@ def _norm_value(v: Any) -> Any:
     return v
 
 
+def _values_match(a, b) -> bool:
+    """Compare an evaluated value against Excel's cached value."""
+    na, nb = _norm_value(a), _norm_value(b)
+    if isinstance(na, bool) or isinstance(nb, bool):
+        return na == nb
+    if isinstance(na, (int, float)) and isinstance(nb, (int, float)):
+        return abs(float(na) - float(nb)) <= 1e-6 * max(1.0, abs(float(nb)))
+    return str(na).strip() == str(nb).strip()
+
+
 def _is_formula(v: Any) -> bool:
     return isinstance(v, str) and v.startswith("=")
 
@@ -662,6 +672,13 @@ def _build_warnings(sheets: list[dict], macros: list[str]) -> list[dict]:
                     "message": (f"Formula in '{c['name']}' cannot be recalculated yet ({c.get('formula')})"
                                 " — values may be empty or Excel-cached"),
                 })
+            if c.get("cached_mismatches"):
+                warnings.append({
+                    "code": "cached_mismatch", "severity": "warning",
+                    "sheet": sheet_label, "column": c["name"],
+                    "message": (f"{c['cached_mismatches']} cell(s) in '{c['name']}' differ from Excel's"
+                                f" cached values — check the formula ({c.get('formula')})"),
+                })
     return warnings
 
 
@@ -1029,6 +1046,7 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
         col_formula: dict[int, tuple[str, int]] = {}  # keep_idx pos -> (formula, base_row)
         col_fallback: dict[int, int] = {}
         col_unsupported: dict[int, int] = {}
+        col_mismatch: dict[int, int] = {}
         cached_ws = (wb_cached[rs["sheet_name"]]
                      if wb_cached is not None and rs["sheet_name"] in wb_cached.sheetnames else None)
         for rw in rs["raw_rows"]:
@@ -1051,14 +1069,18 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                 if _is_formula(raw):
                     col_formula.setdefault(pos, (raw, rw["excel_row"]))
                     evaluated = fx.evaluate(raw, ctx)
+                    cached_val = (cached_ws.cell(row=rw["excel_row"], column=ci + 1).value
+                                  if cached_ws is not None else None)
+                    has_cached = (cached_val is not None
+                                  and not (isinstance(cached_val, str) and cached_val.startswith("#")))
                     if evaluated is None or (isinstance(evaluated, str) and evaluated.startswith("#")):
-                        cached_val = (cached_ws.cell(row=rw["excel_row"], column=ci + 1).value
-                                      if cached_ws is not None else None)
-                        if cached_val is not None and not (isinstance(cached_val, str) and cached_val.startswith("#")):
+                        if has_cached:
                             evaluated = cached_val
                             col_fallback[pos] = col_fallback.get(pos, 0) + 1
                         else:
                             col_unsupported[pos] = col_unsupported.get(pos, 0) + 1
+                    elif has_cached and not _values_match(evaluated, cached_val):
+                        col_mismatch[pos] = col_mismatch.get(pos, 0) + 1
                     row[headers[pos]] = _norm_value(evaluated)
                 else:
                     row[headers[pos]] = _norm_value(raw)
@@ -1161,6 +1183,7 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                 "formula_base_row": base_row,
                 "formula_status": formula_status,
                 "fallback_cells": int(col_fallback.get(pos, 0)),
+                "cached_mismatches": int(col_mismatch.get(pos, 0)),
                 "confidence": confidence,
                 "warning": warning,
                 "is_pk": False,
@@ -1261,7 +1284,7 @@ def _parse_csv(data: bytes, filename: str, macros: list[str]) -> dict[str, Any]:
         columns.append({"name": h, "label": h, "type": csv_type, "letter": "",
                         "dropdown_values": [], "is_calculated": False,
                         "formula": None, "formula_base_row": None,
-                        "formula_status": None, "fallback_cells": 0,
+                        "formula_status": None, "fallback_cells": 0, "cached_mismatches": 0,
                         "confidence": _column_confidence(csv_type, vals), "warning": None,
                         "is_pk": is_pk})
     sheet = {"sheet_name": "Sheet1", "table_name": "sheet1", "header_row": 1,
