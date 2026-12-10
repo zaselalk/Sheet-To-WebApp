@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import io
+import os
 import re
 import zipfile
 from datetime import date, datetime, timedelta
@@ -1058,12 +1059,251 @@ def _composite_key_candidates(columns: list[dict], rows: list[dict]) -> list[lis
     return []
 
 
+def _streaming_threshold_bytes() -> int:
+    try:
+        mb = float(os.environ.get("EXCEL_STREAMING_THRESHOLD_MB", "30"))
+    except ValueError:
+        mb = 30.0
+    return int(mb * 1024 * 1024)
+
+
+def _parse_streaming(data: bytes, filename: str, macros: list[str]) -> dict[str, Any]:
+    """Large-workbook path (C4): openpyxl read-only streaming parse.
+
+    One segment per sheet. Explicit degradations vs the standard path
+    (reported via the `streaming_path` warning): no multi-table
+    segmentation, group-header flattening, data validations, hidden
+    row/column exclusion, merged-cell handling, Excel-Table boundaries or
+    transposed-form conversion. Formula evaluation and cached-value
+    fallback still run, using a second read-only pass for cached values.
+    """
+    wb = load_workbook(io.BytesIO(data), read_only=True, data_only=False)
+    raw_sheets: list[dict[str, Any]] = []
+    has_formulas = False
+    try:
+        for ws in wb.worksheets:
+            entries: list[tuple[int, list, list]] = []
+            max_col = 0
+            for ri, row in enumerate(ws.iter_rows(), start=1):
+                values = [c.value for c in row]
+                formats = [c.number_format for c in row]
+                max_col = max(max_col, len(values))
+                if all(v is None or (isinstance(v, str) and v.strip() == "") for v in values):
+                    continue
+                entries.append((ri, values, formats))
+                if any(_is_formula(v) for v in values):
+                    has_formulas = True
+            raw_sheets.append({"sheet_name": ws.title, "entries": entries, "max_col": max_col})
+    finally:
+        wb.close()
+
+    cached_map: dict[str, dict[int, list]] = {}
+    if has_formulas:
+        wb_c = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+        try:
+            for ws in wb_c.worksheets:
+                per_row: dict[int, list] = {}
+                for ri, row in enumerate(ws.iter_rows(), start=1):
+                    per_row[ri] = [c.value for c in row]
+                cached_map[ws.title] = per_row
+        finally:
+            wb_c.close()
+
+    def _find_header(entries, n_cols):
+        best_row, best_score, found = (entries[0][0] if entries else 1), -1, False
+        for er, values, _fmts in entries[:10]:
+            texts = sum(1 for v in values[:n_cols]
+                        if isinstance(v, str) and v.strip() and not _is_formula(v))
+            filled = sum(1 for v in values[:n_cols]
+                         if v is not None and not (isinstance(v, str) and v.strip() == ""))
+            if texts >= 2 and filled and texts / filled >= 0.6:
+                found = True
+                score = texts * 10 - er
+                if score > best_score:
+                    best_row, best_score = er, score
+        return best_row, found
+
+    tables_ctx: dict[str, list[dict[str, Any]]] = {}
+    for rs in raw_sheets:
+        tables_ctx[rs["sheet_name"]] = [
+            {"by_letter": {get_column_letter(i + 1): v for i, v in enumerate(values)},
+             "excel_row": er,
+             "formulas_by_letter": {get_column_letter(i + 1): v
+                                     for i, v in enumerate(values) if _is_formula(v)}}
+            for er, values, _f in rs["entries"]]
+
+    shared_eval_cache: dict = {}
+    sheets_out: list[dict[str, Any]] = []
+    used_table_names: set[str] = set()
+    for rs in raw_sheets:
+        entries, n_cols = rs["entries"], rs["max_col"]
+        sheet_name = rs["sheet_name"]
+        base_slug = slugify(sheet_name)
+        tname, n = base_slug, 2
+        while tname in used_table_names:
+            tname = f"{base_slug}_{n}"
+            n += 1
+        used_table_names.add(tname)
+        if not entries or n_cols == 0:
+            sheets_out.append({
+                "sheet_name": sheet_name, "segment_index": 1, "range": "A1:A1",
+                "table_name": tname, "header_row": 1, "classification": "empty",
+                "columns": [{"name": "Column A", "label": "Column A", "type": "text",
+                             "letter": "A", "dropdown_values": [], "is_calculated": False,
+                             "hidden": False, "formula": None, "formula_base_row": None,
+                             "formula_status": None, "fallback_cells": 0,
+                             "cached_mismatches": 0, "confidence": 1.0, "warning": None,
+                             "is_pk": False}],
+                "rows": [], "row_count": 0, "chart_count": 0,
+                "suggested_include": False, "composite_key_candidates": [],
+                "mismatch_cells": [], "excel_values": {}, "is_lookup_source": False,
+            })
+            continue
+        header_row, _found = _find_header(entries, n_cols)
+        header_vals = next((v for er, v, _f in entries if er == header_row), [])
+        headers_all = _clean_headers(list(header_vals) + [None] * max(0, n_cols - len(header_vals)), n_cols)
+        headers_lower = {h.strip().lower() for h in headers_all}
+        cached_rows = cached_map.get(sheet_name) or {}
+        rows: list[dict[str, Any]] = []
+        mismatch_cells: list[dict[str, Any]] = []
+        col_formula: dict[int, tuple[str, int]] = {}
+        col_fallback: dict[int, int] = {}
+        col_unsupported: dict[int, int] = {}
+        col_mismatch: dict[int, int] = {}
+        col_cached: dict[int, dict[int, Any]] = {}
+        for er, values, _fmts in entries:
+            if er <= header_row:
+                continue
+            padded = list(values) + [None] * max(0, n_cols - len(values))
+            formulas_flags = [_is_formula(v) for v in padded]
+            if rows and _is_totals_row(padded, formulas_flags):
+                continue
+            if rows and _is_footnote_row(padded, n_cols):
+                continue
+            if rows and _is_repeated_header(padded, headers_lower, 1, n_cols):
+                continue
+            if rows and _is_section_header(padded, 1, n_cols):
+                continue
+            ctx = {
+                "by_letter": {get_column_letter(i + 1): v for i, v in enumerate(padded)},
+                "formulas_by_letter": {get_column_letter(i + 1): v
+                                        for i, v in enumerate(padded) if _is_formula(v)},
+                "base_row": er, "current_table": sheet_name, "current_excel_row": er,
+                "tables": tables_ctx, "defined_names": {}, "excel_tables": {},
+                "_eval_cache": shared_eval_cache,
+            }
+            cached_vals = cached_rows.get(er) or []
+            row: dict[str, Any] = {}
+            for pos in range(n_cols):
+                raw = padded[pos]
+                if _is_formula(raw):
+                    col_formula.setdefault(pos, (raw, er))
+                    evaluated = fx.first_scalar(fx.evaluate(raw, ctx))
+                    cached_val = cached_vals[pos] if pos < len(cached_vals) else None
+                    has_cached = (cached_val is not None
+                                  and not (isinstance(cached_val, str) and cached_val.startswith("#")))
+                    if has_cached:
+                        col_cached.setdefault(pos, {})[len(rows)] = _norm_value(cached_val)
+                    if evaluated is None or (isinstance(evaluated, str) and evaluated.startswith("#")):
+                        if has_cached:
+                            evaluated = cached_val
+                            col_fallback[pos] = col_fallback.get(pos, 0) + 1
+                        else:
+                            col_unsupported[pos] = col_unsupported.get(pos, 0) + 1
+                    elif has_cached and not _values_match(evaluated, cached_val):
+                        col_mismatch[pos] = col_mismatch.get(pos, 0) + 1
+                        if len(mismatch_cells) < 500:
+                            mismatch_cells.append({
+                                "row_index": len(rows), "column": headers_all[pos],
+                                "cached": _norm_value(cached_val),
+                                "evaluated": _norm_value(evaluated)})
+                    row[headers_all[pos]] = _norm_value(evaluated)
+                else:
+                    row[headers_all[pos]] = _norm_value(raw)
+            rows.append(row)
+        keep = [pos for pos in range(n_cols)
+                if any(r.get(headers_all[pos]) is not None for r in rows)
+                or (pos < len(header_vals) and header_vals[pos])]
+        if not keep:
+            keep = list(range(n_cols))
+        headers = [headers_all[p] for p in keep]
+        rows = [{h: r.get(h) for h in headers} for r in rows]
+        provisional = [{"name": h, "label": h} for h in headers]
+        classification = _classify_sheet(sheet_name, provisional, rows, False)
+        columns: list[dict[str, Any]] = []
+        for new_pos, pos in enumerate(keep):
+            vals = [r[h] for r in rows for h in [headers[new_pos]]]
+            ctype = _infer_type(vals)
+            is_formula_col = pos in col_formula
+            formula_text, base_row = col_formula.get(pos, (None, None))
+            formula_status = (("unsupported" if col_unsupported.get(pos)
+                               else "cached_fallback" if col_fallback.get(pos) else "evaluated")
+                              if is_formula_col else None)
+            confidence = _column_confidence(ctype, vals, None)
+            columns.append({
+                "name": headers[new_pos], "label": headers[new_pos], "type": ctype,
+                "letter": get_column_letter(pos + 1), "dropdown_values": [],
+                "is_calculated": bool(is_formula_col), "hidden": False,
+                "formula": formula_text, "formula_base_row": base_row,
+                "formula_status": formula_status,
+                "fallback_cells": int(col_fallback.get(pos, 0)),
+                "cached_mismatches": int(col_mismatch.get(pos, 0)),
+                "confidence": confidence,
+                "warning": (f"Only {round(confidence * 100)}% of values look like {ctype} — mixed data"
+                            if rows and confidence < 0.8 else None),
+                "is_pk": False,
+            })
+        pk_chosen = None
+        for pos_c, c in enumerate(columns):
+            vals = [r[c["name"]] for r in rows if r.get(c["name"]) is not None]
+            if vals and len(set(map(str, vals))) == len(vals):
+                if c["name"].strip().lower() == "id" or c["name"].strip().lower().endswith(("_id", " id")):
+                    pk_chosen = pos_c
+                    break
+                if pk_chosen is None:
+                    pk_chosen = pos_c
+        if pk_chosen is not None:
+            columns[pk_chosen]["is_pk"] = True
+        is_junk = len(rows) == 0 or (len(columns) <= 1 and len(rows) <= 5)
+        sheets_out.append({
+            "sheet_name": sheet_name, "segment_index": 1,
+            "range": f"A1:{get_column_letter(max(1, n_cols))}{entries[-1][0]}",
+            "table_name": tname, "header_row": header_row, "classification": classification,
+            "columns": columns, "rows": rows, "row_count": len(rows), "chart_count": 0,
+            "suggested_include": (not is_junk and classification not in ("notes", "form", "dashboard")),
+            "composite_key_candidates": _composite_key_candidates(columns, rows),
+            "mismatch_cells": mismatch_cells,
+            "excel_values": {
+                headers_all[pos]: [col_cached.get(pos, {}).get(i) for i in range(len(rows))]
+                for pos in col_cached if col_mismatch.get(pos)},
+            "is_lookup_source": False,
+        })
+
+    relationships = suggest_relationships(sheets_out)
+    warnings = _build_warnings(sheets_out, macros)
+    warnings.insert(0, {
+        "code": "streaming_path", "severity": "warning",
+        "message": ("Large workbook parsed with the streaming reader: one table per sheet; "
+                    "multi-table segmentation, group headers, dropdown validations, hidden "
+                    "rows/columns and transposed-form conversion are unavailable on this path"),
+    })
+    return {
+        "schema_version": SCHEMA_VERSION, "streaming": True,
+        "filename": filename, "macro_detected": bool(macros), "macros": macros,
+        "sheets": sheets_out, "relationships": relationships,
+        "split_proposals": _split_proposals([s for s in sheets_out if len(s["rows"]) <= 5000]),
+        "warnings": warnings,
+    }
+
+
 def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]:
     macros = detect_macros(data)
     if filename.lower().endswith(".csv"):
         return _parse_csv(data, filename, macros)
     if Path(filename).suffix.lower() in _LEGACY_READERS:
         return _parse_legacy_values(data, filename, macros)
+    if len(data) > _streaming_threshold_bytes():
+        return _parse_streaming(data, filename, macros)
 
     wb = load_workbook(io.BytesIO(data), data_only=False)
     ref_sheets = _referenced_sheets(wb)

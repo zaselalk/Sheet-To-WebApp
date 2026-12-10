@@ -56,7 +56,7 @@ Three ways to run a converted system:
 | Golden sheet-inclusion accuracy | 5/5 |
 | Formula agreement vs Excel cached values | **88.7%** of scorable sampled cells (9,507/10,716; 0 empty-where-Excel-has-a-value after C3.0 fallback) |
 | Slowest files | 20 MB sales file ≈ 129 s · flood archive ≈ 96 s · 263k-row ERP export ≈ 68 s |
-| Tests | 59 passing (unit + API + exporter + WASM-sync guard + fuzz) |
+| Tests | 60 passing (unit + API + exporter + WASM-sync guard + fuzz) |
 
 Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 `RAND` (volatile/simulation), `NORM.INV`/`LOG`, `OFFSET`, `RANK.EQ`.
@@ -71,7 +71,7 @@ Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 | C1 | Sheet segmentation & understanding | L | ✅ Done (incl. adjacent side-by-side) |
 | C2 | Type inference & data quality v2 | M | ✅ Done |
 | C3 | Formula engine v2 (incl. cached-value fallback) | L | 🔨 Core done (AST, structured refs, dynamic arrays basic) |
-| C4 | Formats, performance & async processing | L | 🔨 Formats + CSV + async jobs done; streaming next |
+| C4 | Formats, performance & async processing | L | ✅ Done (formats, CSV, async jobs, streaming) |
 | C5 | Relationships & data modelling | M | ✅ Done (scoring, splits, composite keys, golden P/R) |
 | C6 | Diagnostics & trust UX in Review | M | ✅ Done (per-cell mismatch highlighting + static choice) |
 | C7 | Hardening & release quality | M | 🔨 Upload guards + fuzz/CI done; migrations next |
@@ -228,8 +228,12 @@ report. **Depends on:** C0 (oracle), C2 (dates likely first).
 values-only adapters (with `legacy_format_values_only` warning), CSV
 encoding (UTF-8/Latin-1) and delimiter sniffing incl. semicolon locales,
 and server parse jobs (`POST /api/parse/jobs` + polling; the UI routes
-files >2 MB through them). Remaining: streaming large-workbook path,
-browser self-hosted assets (P4).
+files >2 MB through them), and a streaming large-workbook path —
+workbooks over `EXCEL_STREAMING_THRESHOLD_MB` (default 30 MB) parse via
+openpyxl read-only mode with explicitly warned degradations (one segment
+per sheet; no validations/hidden/group-headers/transposed forms);
+263k-row ERP file: 34.8 s streaming vs 56.4 s standard, identical output.
+Remaining in C4: browser self-hosted assets (tracked under P4).
 
 Tasks:
 - Readers for `.xls` (values-only), `.xlsb`, `.ods` behind one adapter

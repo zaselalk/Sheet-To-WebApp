@@ -680,6 +680,32 @@ def test_previous_row_chain_long():
     assert vals[-1] == 10 * 2 ** 12
 
 
+def test_streaming_path_large_workbook(monkeypatch):
+    from openpyxl import Workbook
+    from app.excel_engine import _parse_streaming
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Data"
+    ws.append(["Quarterly export", None, None])
+    ws.append(["id", "name", "double"])
+    for i in range(1, 6):
+        ws.append([i, f"n{i}", f"=A{i + 2}*2"])
+    buf = io.BytesIO()
+    wb.save(buf)
+    parsed = _parse_streaming(buf.getvalue(), "big.xlsx", [])
+    assert parsed["streaming"] is True
+    sheet = parsed["sheets"][0]
+    assert sheet["header_row"] == 2
+    assert [c["name"] for c in sheet["columns"]] == ["id", "name", "double"]
+    assert [r["double"] for r in sheet["rows"]] == [2, 4, 6, 8, 10]
+    assert any(w["code"] == "streaming_path" for w in parsed["warnings"])
+    # Dispatch: threshold env var routes ordinary parses through streaming.
+    monkeypatch.setenv("EXCEL_STREAMING_THRESHOLD_MB", "0")
+    routed = parse_workbook(buf.getvalue(), "big.xlsx")
+    assert routed["streaming"] is True
+    assert routed["sheets"][0]["rows"] == sheet["rows"]
+
+
 def test_adjacent_side_by_side_offset_headers_split():
     # No blank separator, no Excel Table: main table header at row 3,
     # stats block header at row 2 directly against it (purchase-order style).
