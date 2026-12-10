@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from openpyxl import load_workbook
-from openpyxl.utils import column_index_from_string, get_column_letter
+from openpyxl.utils import column_index_from_string, get_column_letter, range_boundaries
 
 from . import formula as fx
 
@@ -232,6 +232,8 @@ def _classify_sheet(sheet_name: str, columns: list[dict], rows: list[dict],
         if (len(first_strs) >= 0.8 * max(1, len(first_vals))
                 and len(set(map(str, first_strs))) >= 0.7 * max(1, len(first_strs))
                 and (sum(len(t.strip()) for t in first_strs) / max(1, len(first_strs))) <= 40
+                and (sum(len(t.strip()) for t in first_strs) / max(1, len(first_strs))) >= 8
+                and sum(1 for t in first_strs if " " in t.strip()) >= 0.5 * len(first_strs)
                 and len(second_vals) >= 0.7 * len(rows)
                 and len({type(v).__name__ for v in second_vals}) >= 2):
             return "form"
@@ -857,6 +859,34 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                 defined_names[_dn_name] = _dn.attr_text
     except Exception:
         defined_names = {}
+    # Excel Tables metadata for structured-reference resolution in formulas
+    excel_tables: dict[str, dict] = {}
+    for _ws in wb.worksheets:
+        try:
+            _tnames = list(_ws.tables.keys())
+        except Exception:
+            continue
+        for _tname in _tnames:
+            try:
+                _tbl = _ws.tables[_tname]
+            except Exception:
+                continue
+            _ref = getattr(_tbl, "ref", None) or (_tbl if isinstance(_tbl, str) else None)
+            if not _ref:
+                continue
+            try:
+                _min_col, _min_row, _max_col, _max_row = range_boundaries(_ref)
+            except Exception:
+                continue
+            _hc = int(getattr(_tbl, "headerRowCount", 1) or 1) if not isinstance(_tbl, str) else 1
+            _tot = int(getattr(_tbl, "totalsRowCount", 0) or 0) if not isinstance(_tbl, str) else 0
+            _hdr = _min_row + _hc - 1
+            excel_tables[str(_tname).upper()] = {
+                "sheet": _ws.title, "min_col": _min_col, "max_col": _max_col,
+                "header_row": _hdr, "data_start": _hdr + 1, "data_end": _max_row - _tot,
+                "columns": [str(_ws.cell(row=_hdr, column=_c).value) if _ws.cell(row=_hdr, column=_c).value is not None else ""
+                            for _c in range(_min_col, _max_col + 1)],
+            }
 
     # ---- pass 1: raw sheets, segmented into blocks --------------------------
     raw_sheets: list[dict[str, Any]] = []
@@ -1012,6 +1042,7 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                 "current_excel_row": rw["excel_row"],
                 "tables": tables_ctx,
                 "defined_names": defined_names,
+                "excel_tables": excel_tables,
                 "_eval_cache": shared_eval_cache,
             }
             row: dict[str, Any] = {}

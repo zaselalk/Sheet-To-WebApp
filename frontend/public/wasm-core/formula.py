@@ -578,7 +578,7 @@ _TOKEN_RE = re.compile(
     | (?P<str>"(?:[^"]|"")*")
     | (?P<qsheet>'(?:[^']|'')*')
     | (?P<ident>\$?[A-Za-z_\\][A-Za-z0-9_.$]*)
-    | (?P<op><=|>=|<>|[+\-*/^&(),:!<>=\%])
+    | (?P<op><=|>=|<>|[+\-*/^&(),:!<>=\[\]#@%])
     )""",
     re.VERBOSE,
 )
@@ -758,6 +758,33 @@ class _Parser:
                         break
                 self.expect_op(")")
                 return ("call", val.upper(), args)
+            # structured reference? Table[Column] / Table[[#Data],[Column]] / Table[@Column]
+            if self.peek() == ("op", "["):
+                self.next()
+                segments: list[str] = []
+                cur_parts: list[str] = []
+                depth_b = 1
+                while True:
+                    k2, v2 = self.next()
+                    if k2 == "end":
+                        raise _EvalError("unterminated structured reference")
+                    if (k2, v2) == ("op", "["):
+                        depth_b += 1
+                        cur_parts.append("[")
+                    elif (k2, v2) == ("op", "]"):
+                        depth_b -= 1
+                        if depth_b == 0:
+                            break
+                        cur_parts.append("]")
+                    elif (k2, v2) == ("op", ",") and depth_b == 1:
+                        segments.append("".join(cur_parts))
+                        cur_parts = []
+                    else:
+                        if cur_parts and k2 in ("ident", "num", "str", "qsheet") and cur_parts[-1] not in ("[", "#", "@"):
+                            cur_parts.append(" ")
+                        cur_parts.append(v2[1:-1].replace("''", "'") if k2 == "qsheet" else v2)
+                segments.append("".join(cur_parts))
+                return ("structured", val, segments)
             upper = val.upper().lstrip("$")
             if upper == "TRUE":
                 return ("bool", True)
@@ -873,6 +900,14 @@ def _flatten_tagged(args, ctx, depth):
     """Evaluate argument nodes to (value, from_range) pairs."""
     out = []
     for a in args:
+        if a[0] == "structured":
+            resolved = _resolve_structured(a, ctx)
+            if resolved[0] == "range":
+                for v in _range_values(_range_text(resolved), ctx, depth):
+                    out.append((v, True))
+            else:
+                out.append((_eval_node(resolved, ctx, depth), False))
+            continue
         if a[0] == "name":
             defined = {str(k).upper(): v for k, v in (ctx.get("defined_names") or {}).items()}
             target = defined.get(str(a[1]).replace("$", "").upper())
@@ -946,10 +981,15 @@ def _eval_call(name: str, args: list, ctx: dict, depth: int):
     if name in ("IFERROR", "IFNA"):
         if not args:
             raise _EvalError("IFERROR needs args")
-        val = _eval_node(args[0], ctx, depth)
+        try:
+            val = _eval_node(args[0], ctx, depth)
+        except _EvalError:
+            val = None
         if val is None and len(args) > 1:
             return _eval_node(args[1], ctx, depth)
         return val
+    # Resolve structured references for all remaining handlers
+    args = [_resolve_structured(a, ctx) if a[0] == "structured" else a for a in args]
     if name == "TRUE":
         return True
     if name == "FALSE":
@@ -1212,6 +1252,50 @@ def _eval_call(name: str, args: list, ctx: dict, depth: int):
     raise _EvalError(f"unsupported function {name}")
 
 
+def _index_to_letter(idx: int) -> str:
+    out = ""
+    while idx > 0:
+        idx, rem = divmod(idx - 1, 26)
+        out = chr(65 + rem) + out
+    return out or "A"
+
+
+def _resolve_structured(node, ctx):
+    """Resolve a structured reference node to a cell/range node via the
+    workbook's Excel Tables metadata in ctx['excel_tables']."""
+    _k, table_name, segments = node
+    meta = (ctx.get("excel_tables") or {}).get(str(table_name).upper())
+    if not meta:
+        raise _EvalError(f"unknown table {table_name!r}")
+    this_row = False
+    col_seg = None
+    for seg in segments:
+        s = str(seg).strip().strip("[]").strip()
+        if s == "@" or s.startswith("@"):
+            this_row = True
+            s = s[1:].strip("[] ").strip()
+            if not s:
+                continue
+        if s.startswith("#"):
+            continue
+        if s:
+            col_seg = s.strip("'").strip()
+    if not col_seg:
+        raise _EvalError("structured reference has no column")
+    cols = meta.get("columns") or []
+    idx = next((i for i, label in enumerate(cols)
+                if str(label).strip().lower() == col_seg.lower()), None)
+    if idx is None:
+        raise _EvalError(f"unknown table column {col_seg!r}")
+    letter = _index_to_letter(meta["min_col"] + idx)
+    if this_row:
+        cur = ctx.get("current_excel_row") or ctx.get("base_row")
+        if cur is None:
+            raise _EvalError("this-row reference outside a row")
+        return ("cell", meta["sheet"], letter, int(cur))
+    return ("range", meta["sheet"], letter, meta["data_start"], letter, meta["data_end"])
+
+
 def _eval_node(node, ctx, depth):
     kind = node[0]
     if kind in ("num", "str", "bool"):
@@ -1221,6 +1305,15 @@ def _eval_node(node, ctx, depth):
     if kind == "cell":
         _k, sheet, col, row = node
         return _cell_value(sheet, col, row, ctx, depth)
+    if kind == "structured":
+        resolved = _resolve_structured(node, ctx)
+        if resolved[0] == "cell":
+            return _eval_node(resolved, ctx, depth)
+        _rk, r_sheet, c1, r1, c2, r2 = resolved
+        cur = ctx.get("current_excel_row") or ctx.get("base_row")
+        if c1 == c2 and r1 is not None and cur is not None and r1 <= cur <= r2:
+            return _cell_value(r_sheet, c1, cur, ctx, depth)
+        raise _EvalError("range used as a scalar")
     if kind == "range":
         raise _EvalError("range used as a scalar")
     if kind == "name":

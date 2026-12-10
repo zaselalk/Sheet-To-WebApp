@@ -186,6 +186,23 @@ def test_offset_and_defined_name():
     assert sheet["rows"][1]["calc"] == 60
 
 
+def test_structured_references():
+    from openpyxl import Workbook
+    from openpyxl.worksheet.table import Table
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Data"
+    ws.append(["id", "amount", "label", "total"])
+    ws.append([1, 10, "x", "=SUM(SalesTable[amount])"])
+    ws.append([2, 20, "y", "=SalesTable[@[amount]]"])
+    ws.append([3, 30, "z", None])
+    ws.add_table(Table(displayName="SalesTable", ref="A1:D4"))
+    parsed = _parse_wb(wb)
+    sheet = parsed["sheets"][0]
+    assert sheet["rows"][0]["total"] == 60
+    assert sheet["rows"][1]["total"] == 20
+
+
 def test_sumproduct_textjoin_rank_and_conditional_aggs():
     rows = [
         {"by_letter": {"A": "x", "B": 2, "C": 10}, "excel_row": 2, "formulas_by_letter": {}},
