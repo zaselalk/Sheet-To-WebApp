@@ -253,7 +253,7 @@ export default function BrowserConverter() {
           <div className="dz-icon">XLSX</div>
           <h2>{busy ? 'Converting locally in your browser…' : 'Drop an Excel file here'}</h2>
           <p>.xlsx / .xlsm / .csv — parsed locally by the exact same Python core. Files up to 2 MB convert right away; 2–25 MB we confirm with an estimate first; over 25 MB please use the server converter. Try <span className="mono">samples/01_inventory.xlsx</span> or a project-tracker template.</p>
-          <input ref={inputRef} type="file" accept=".xlsx,.xlsm,.csv" hidden
+          <input ref={inputRef} type="file" accept=".xlsx,.xlsm,.xls,.xlsb,.ods,.csv" hidden
             onChange={(e) => { const f = e.target.files?.[0]; if (f) queueFile(f); e.target.value = ''; }} />
           <button className="btn primary" disabled={busy || !ready} onClick={() => inputRef.current?.click()}>
             {busy ? 'Working…' : ready ? 'Choose a file to convert' : 'Waiting for runtime…'}

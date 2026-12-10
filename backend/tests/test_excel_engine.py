@@ -464,3 +464,27 @@ def test_boolean_strings_and_confidence_warning():
     assert cols["active"]["confidence"] == 1.0
     assert cols["score"]["confidence"] <= 0.3
     assert cols["score"]["warning"]
+
+
+def test_ods_values_conversion():
+    import io as _io
+    from odf.opendocument import OpenDocumentSpreadsheet
+    from odf.table import Table, TableCell, TableRow
+    from odf.text import P
+
+    doc = OpenDocumentSpreadsheet()
+    table = Table(name="Data")
+    doc.spreadsheet.addElement(table)
+    for row_vals in [("id", "name"), ("1", "a"), ("2", "b")]:
+        tr = TableRow()
+        for v in row_vals:
+            tc = TableCell()
+            tc.addElement(P(text=v))
+            tr.addElement(tc)
+        table.addElement(tr)
+    buf = _io.BytesIO()
+    doc.save(buf)
+    parsed = parse_workbook(buf.getvalue(), "sample.ods")
+    sheet = parsed["sheets"][0]
+    assert [r["id"] for r in sheet["rows"]] == [1, 2]
+    assert any(w["code"] == "legacy_format_values_only" for w in parsed["warnings"])

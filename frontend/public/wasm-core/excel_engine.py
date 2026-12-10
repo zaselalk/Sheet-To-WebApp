@@ -12,6 +12,7 @@ import io
 import re
 import zipfile
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from openpyxl import load_workbook
@@ -662,10 +663,190 @@ def _build_warnings(sheets: list[dict], macros: list[str]) -> list[dict]:
     return warnings
 
 
+def _read_xls_rows(data: bytes) -> list[tuple[str, list[list]]]:
+    import xlrd
+    book = xlrd.open_workbook(file_contents=data)
+    sheets = []
+    for sh in book.sheets():
+        rows = []
+        for r in range(sh.nrows):
+            row = []
+            for c in range(sh.ncols):
+                cell = sh.cell(r, c)
+                if cell.ctype == xlrd.XL_CELL_DATE:
+                    try:
+                        row.append(xlrd.xldate_as_datetime(cell.value, book.datemode))
+                    except Exception:
+                        row.append(cell.value)
+                elif cell.ctype == xlrd.XL_CELL_BOOLEAN:
+                    row.append(bool(cell.value))
+                elif cell.ctype in (xlrd.XL_CELL_EMPTY, xlrd.XL_CELL_ERROR):
+                    row.append(None)
+                else:
+                    v = cell.value
+                    if isinstance(v, float) and v.is_integer() and abs(v) < 1e15:
+                        v = int(v)
+                    row.append(v)
+            rows.append(row)
+        sheets.append((sh.name, rows))
+    return sheets
+
+
+def _read_xlsb_rows(data: bytes) -> list[tuple[str, list[list]]]:
+    import os
+    import tempfile
+
+    import pyxlsb
+    sheets = []
+    tmp = tempfile.NamedTemporaryFile(suffix=".xlsb", delete=False)
+    try:
+        tmp.write(data)
+        tmp.close()
+        with pyxlsb.open_workbook(tmp.name) as wb:
+            for name in wb.sheets:
+                ws = wb.get_sheet(name)
+                rows = []
+                for row in ws.rows():
+                    vals = [getattr(c, "v", getattr(c, "value", c)) for c in row]
+                    while vals and vals[-1] is None:
+                        vals.pop()
+                    rows.append(vals)
+                sheets.append((name, rows))
+    finally:
+        try:
+            os.unlink(tmp.name)
+        except OSError:
+            pass
+    return sheets
+
+
+def _odf_text(node) -> str:
+    parts = []
+    for child in getattr(node, "childNodes", []) or []:
+        if getattr(child, "nodeType", None) == 3:
+            parts.append(getattr(child, "data", None) or getattr(child, "nodeValue", None) or str(child))
+        else:
+            parts.append(_odf_text(child))
+    return "".join(parts)
+
+
+def _odf_attr(el, localname: str):
+    """Namespace-agnostic odfpy attribute lookup (attrs are (ns, local) keys)."""
+    candidates = []
+    for (ns, local), value in getattr(el, "attributes", {}).items():
+        if local == localname:
+            candidates.append((ns, value))
+    if not candidates:
+        return None
+    for ns, value in candidates:
+        if ns.endswith(":office:1.0"):
+            return value
+    return candidates[0][1]
+
+
+def _read_ods_rows(data: bytes) -> list[tuple[str, list[list]]]:
+    import io as _io
+    from odf.opendocument import load as _odf_load
+    from odf.table import Table, TableCell, TableRow
+
+    doc = _odf_load(_io.BytesIO(data))
+    sheets = []
+    for table in doc.getElementsByType(Table):
+        rows: list[list] = []
+        for row_el in table.getElementsByType(TableRow):
+            repeated = int(_odf_attr(row_el, "number-rows-repeated") or 1)
+            cells: list = []
+            for cell_el in row_el.getElementsByType(TableCell):
+                crep = int(_odf_attr(cell_el, "number-columns-repeated") or 1)
+                vtype = _odf_attr(cell_el, "value-type")
+                if vtype == "float" or vtype == "percentage":
+                    try:
+                        val = float(_odf_attr(cell_el, "value") or 0)
+                    except (TypeError, ValueError):
+                        val = None
+                elif vtype == "date":
+                    raw = (_odf_attr(cell_el, "date-value") or "").strip()
+                    try:
+                        val = datetime.fromisoformat(raw.replace("Z", "")).date() if "T" in raw \
+                            else date.fromisoformat(raw[:10])
+                    except ValueError:
+                        val = raw or None
+                elif vtype == "boolean":
+                    val = (_odf_attr(cell_el, "boolean-value") or "").lower() == "true"
+                elif _odf_attr(cell_el, "covered-table-cell") is not None or vtype is None and not _odf_text(cell_el).strip():
+                    val = None
+                else:
+                    text = _odf_text(cell_el).strip()
+                    val = text or None
+                cells.extend([val] * min(crep, 200))
+            # trim trailing Nones for compactness
+            while cells and cells[-1] is None:
+                cells.pop()
+            all_blank = not cells
+            for _ in range(min(repeated, 1000) if not all_blank else min(repeated, 3)):
+                rows.append(list(cells))
+        # trim trailing blank rows
+        while rows and all(v is None for v in rows[-1]):
+            rows.pop()
+        if rows:
+            sheets.append((str(_odf_attr(table, "name") or "Sheet"), rows))
+    return sheets
+
+
+_LEGACY_READERS = {
+    ".xls": _read_xls_rows,
+    ".xlsb": _read_xlsb_rows,
+    ".ods": _read_ods_rows,
+}
+
+
+def _parse_legacy_values(data: bytes, filename: str, macros: list[str]) -> dict[str, Any]:
+    """Values-only conversion for legacy formats (.xls/.xlsb/.ods).
+
+    Reads cell values with a format-specific reader, rebuilds an in-memory
+    .xlsx workbook, and runs the standard pipeline over it. Formulas,
+    validations and formatting-specific features are not preserved (the
+    readers return last-calculated values); this is reported as a warning.
+    """
+    ext = Path(filename).suffix.lower()
+    reader = _LEGACY_READERS[ext]
+    sheets_data = reader(data)
+    if not sheets_data:
+        raise ValueError(f"No sheets could be read from this {ext} file")
+    from openpyxl import Workbook as _WB
+    wb = _WB()
+    wb.remove(wb.active)
+    used_titles: set[str] = set()
+    for sheet_name, rows in sheets_data:
+        title = re.sub(r"[\[\]:*?/\\]", "_", str(sheet_name))[:31] or "Sheet"
+        base_title, n = title, 2
+        while title in used_titles:
+            title = f"{base_title[:28]}_{n}"
+            n += 1
+        used_titles.add(title)
+        ws = wb.create_sheet(title)
+        for row in rows:
+            ws.append(row)
+    buf = io.BytesIO()
+    wb.save(buf)
+    result = parse_workbook(buf.getvalue(), filename + ".converted.xlsx")
+    result["macros"] = macros
+    result["macro_detected"] = bool(macros)
+    warning = {
+        "code": "legacy_format_values_only", "severity": "warning",
+        "message": (f"'{filename}' was converted from {ext.upper()} format — values only; "
+                    "formulas, validations and formatting are not preserved"),
+    }
+    result["warnings"] = [warning] + [w for w in result.get("warnings", []) if w["code"] != "macros_detected"]
+    return result
+
+
 def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]:
     macros = detect_macros(data)
     if filename.lower().endswith(".csv"):
         return _parse_csv(data, filename, macros)
+    if Path(filename).suffix.lower() in _LEGACY_READERS:
+        return _parse_legacy_values(data, filename, macros)
 
     wb = load_workbook(io.BytesIO(data), data_only=False)
     ref_sheets = _referenced_sheets(wb)

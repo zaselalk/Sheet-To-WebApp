@@ -3,7 +3,7 @@
     {
       "file": "01_adventureworks_sales.xlsx",
       "format": "xlsx",
-      "seconds": 45.9,
+      "seconds": 69.12,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -159,7 +159,7 @@
     {
       "file": "02_auto_supply_chain_data.xlsx",
       "format": "xlsx",
-      "seconds": 0.1,
+      "seconds": 0.17,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -366,7 +366,7 @@
     {
       "file": "03_catalog_marketing.xlsx",
       "format": "xlsx",
-      "seconds": 0.18,
+      "seconds": 0.35,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -408,7 +408,7 @@
     {
       "file": "04_coupon_effectiveness.xlsx",
       "format": "xlsx",
-      "seconds": 0.04,
+      "seconds": 0.03,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -448,7 +448,7 @@
     {
       "file": "05_drugstore_sales.xlsx",
       "format": "xlsx",
-      "seconds": 0.01,
+      "seconds": 0.02,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -487,15 +487,86 @@
     {
       "file": "06_ecommercetransactions.xls",
       "format": "xls",
-      "status": "error",
-      "error": "BadZipFile: File is not a zip file",
-      "seconds": 0.0,
-      "expected_unsupported": true
+      "seconds": 13.6,
+      "status": "ok",
+      "macro_detected": false,
+      "sheets": [
+        {
+          "sheet_name": "Orders",
+          "classification": "data",
+          "segment_index": 1,
+          "range": "A1:U9995",
+          "hidden_columns": 0,
+          "header_row": 1,
+          "row_count": 9994,
+          "columns_count": 21,
+          "suggested_include": true,
+          "calc_columns": 0,
+          "fallback_columns": 0,
+          "unsupported_columns": 0,
+          "enum_columns": 0,
+          "types": {
+            "integer": 3,
+            "text": 13,
+            "date": 2,
+            "number": 3
+          }
+        },
+        {
+          "sheet_name": "People",
+          "classification": "data",
+          "segment_index": 1,
+          "range": "A1:B5",
+          "hidden_columns": 0,
+          "header_row": 1,
+          "row_count": 4,
+          "columns_count": 2,
+          "suggested_include": true,
+          "calc_columns": 0,
+          "fallback_columns": 0,
+          "unsupported_columns": 0,
+          "enum_columns": 0,
+          "types": {
+            "text": 2
+          }
+        },
+        {
+          "sheet_name": "Returns",
+          "classification": "data",
+          "segment_index": 1,
+          "range": "A1:B801",
+          "hidden_columns": 0,
+          "header_row": 1,
+          "row_count": 800,
+          "columns_count": 2,
+          "suggested_include": true,
+          "calc_columns": 0,
+          "fallback_columns": 0,
+          "unsupported_columns": 0,
+          "enum_columns": 0,
+          "types": {
+            "boolean": 1,
+            "text": 1
+          }
+        }
+      ],
+      "total_rows": 10798,
+      "relationships": 1,
+      "agreement": {
+        "sampled": 0,
+        "match": 0,
+        "mismatch": 0,
+        "none_when_cached": 0,
+        "no_oracle": 0,
+        "unmapped": 0
+      },
+      "mismatch_functions": {},
+      "mismatch_examples": []
     },
     {
       "file": "07_flooddatamasterlistrev.xlsx",
       "format": "xlsx",
-      "seconds": 50.17,
+      "seconds": 91.23,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -612,7 +683,7 @@
     {
       "file": "08_house_sales.xlsx",
       "format": "xlsx",
-      "seconds": 0.03,
+      "seconds": 0.05,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -652,7 +723,7 @@
     {
       "file": "09_inventory_data.xlsx",
       "format": "xlsx",
-      "seconds": 1.95,
+      "seconds": 3.38,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -713,7 +784,7 @@
     {
       "file": "10_loan_classification.xlsx",
       "format": "xlsx",
-      "seconds": 0.06,
+      "seconds": 0.17,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -755,7 +826,7 @@
     {
       "file": "11_overhead_costs.xlsx",
       "format": "xlsx",
-      "seconds": 0.01,
+      "seconds": 0.02,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -794,7 +865,7 @@
     {
       "file": "12_procurement_analysis_sample.xlsx",
       "format": "xlsx",
-      "seconds": 0.15,
+      "seconds": 0.21,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -906,7 +977,7 @@
     {
       "file": "13_questionnaire_data.xlsx",
       "format": "xlsx",
-      "seconds": 0.05,
+      "seconds": 0.08,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1003,7 +1074,7 @@
     {
       "file": "14_reliance_ns.xlsx",
       "format": "xlsx",
-      "seconds": 0.08,
+      "seconds": 0.1,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1045,7 +1116,7 @@
     {
       "file": "15_refunds.xlsx",
       "format": "xlsx",
-      "seconds": 0.03,
+      "seconds": 0.05,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1084,7 +1155,7 @@
     {
       "file": "16_sales_and_marketing_sample.xlsx",
       "format": "xlsx",
-      "seconds": 0.49,
+      "seconds": 0.64,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1288,15 +1359,86 @@
     {
       "file": "17_sample_superstore.xls",
       "format": "xls",
-      "status": "error",
-      "error": "BadZipFile: File is not a zip file",
-      "seconds": 0.0,
-      "expected_unsupported": true
+      "seconds": 13.06,
+      "status": "ok",
+      "macro_detected": false,
+      "sheets": [
+        {
+          "sheet_name": "Orders",
+          "classification": "data",
+          "segment_index": 1,
+          "range": "A1:U9995",
+          "hidden_columns": 0,
+          "header_row": 1,
+          "row_count": 9994,
+          "columns_count": 21,
+          "suggested_include": true,
+          "calc_columns": 0,
+          "fallback_columns": 0,
+          "unsupported_columns": 0,
+          "enum_columns": 0,
+          "types": {
+            "integer": 3,
+            "text": 13,
+            "date": 2,
+            "number": 3
+          }
+        },
+        {
+          "sheet_name": "People",
+          "classification": "data",
+          "segment_index": 1,
+          "range": "A1:B5",
+          "hidden_columns": 0,
+          "header_row": 1,
+          "row_count": 4,
+          "columns_count": 2,
+          "suggested_include": true,
+          "calc_columns": 0,
+          "fallback_columns": 0,
+          "unsupported_columns": 0,
+          "enum_columns": 0,
+          "types": {
+            "text": 2
+          }
+        },
+        {
+          "sheet_name": "Returns",
+          "classification": "data",
+          "segment_index": 1,
+          "range": "A1:B801",
+          "hidden_columns": 0,
+          "header_row": 1,
+          "row_count": 800,
+          "columns_count": 2,
+          "suggested_include": true,
+          "calc_columns": 0,
+          "fallback_columns": 0,
+          "unsupported_columns": 0,
+          "enum_columns": 0,
+          "types": {
+            "boolean": 1,
+            "text": 1
+          }
+        }
+      ],
+      "total_rows": 10798,
+      "relationships": 1,
+      "agreement": {
+        "sampled": 0,
+        "match": 0,
+        "mismatch": 0,
+        "none_when_cached": 0,
+        "no_oracle": 0,
+        "unmapped": 0
+      },
+      "mismatch_functions": {},
+      "mismatch_examples": []
     },
     {
       "file": "18_smoking_drinking.xlsx",
       "format": "xlsx",
-      "seconds": 0.63,
+      "seconds": 0.97,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1336,7 +1478,7 @@
     {
       "file": "19_supermarkettransactions.xlsx",
       "format": "xlsx",
-      "seconds": 2.93,
+      "seconds": 4.86,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1379,7 +1521,7 @@
     {
       "file": "20_supplier_quality_analysis_sample.xlsx",
       "format": "xlsx",
-      "seconds": 0.22,
+      "seconds": 0.35,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1491,7 +1633,7 @@
     {
       "file": "21_supply_chain_logisitcs_problem.xlsx",
       "format": "xlsx",
-      "seconds": 1.97,
+      "seconds": 3.37,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1664,7 +1806,7 @@
     {
       "file": "22_toyrevenues.xlsx",
       "format": "xlsx",
-      "seconds": 0.01,
+      "seconds": 0.02,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1704,7 +1846,7 @@
     {
       "file": "23_world_bank_co2.xlsx",
       "format": "xlsx",
-      "seconds": 9.47,
+      "seconds": 15.69,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1895,7 +2037,7 @@
     {
       "file": "24_baseball_salaries_2011.xlsx",
       "format": "xlsx",
-      "seconds": 0.08,
+      "seconds": 0.07,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1935,7 +2077,7 @@
     {
       "file": "25_beverage_sales.xlsx",
       "format": "xlsx",
-      "seconds": 0.02,
+      "seconds": 0.05,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -1970,7 +2112,7 @@
           "columns_count": 4,
           "suggested_include": true,
           "calc_columns": 2,
-          "fallback_columns": 2,
+          "fallback_columns": 0,
           "unsupported_columns": 0,
           "enum_columns": 0,
           "types": {
@@ -1994,7 +2136,7 @@
     {
       "file": "26_bicycle_inventory.xlsx",
       "format": "xlsx",
-      "seconds": 0.08,
+      "seconds": 0.14,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2071,7 +2213,7 @@
     {
       "file": "27_cell_phone_survey.xlsx",
       "format": "xlsx",
-      "seconds": 0.08,
+      "seconds": 0.14,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2227,7 +2369,7 @@
     {
       "file": "29_china_trade_data.xlsx",
       "format": "xlsx",
-      "seconds": 0.0,
+      "seconds": 0.03,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2266,7 +2408,7 @@
     {
       "file": "30_colleges_and_universities.xlsx",
       "format": "xlsx",
-      "seconds": 0.2,
+      "seconds": 0.3,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2321,7 +2463,7 @@
           "columns_count": 6,
           "suggested_include": true,
           "calc_columns": 5,
-          "fallback_columns": 3,
+          "fallback_columns": 2,
           "unsupported_columns": 0,
           "enum_columns": 0,
           "types": {
@@ -2334,19 +2476,27 @@
       "relationships": 0,
       "agreement": {
         "sampled": 307,
-        "match": 307,
-        "mismatch": 0,
+        "match": 306,
+        "mismatch": 1,
         "none_when_cached": 0,
         "no_oracle": 0,
         "unmapped": 6
       },
       "mismatch_functions": {},
-      "mismatch_examples": []
+      "mismatch_examples": [
+        {
+          "sheet": "Correlation Calculations",
+          "cell": "B61",
+          "formula": "=B60/(B59*C59)",
+          "cached": "0.5641468266974192",
+          "evaluated": "0.0"
+        }
+      ]
     },
     {
       "file": "31_computer_repair_times.xlsx",
       "format": "xlsx",
-      "seconds": 0.18,
+      "seconds": 0.37,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2461,7 +2611,7 @@
     {
       "file": "32_credit_risk_data_660_week_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.32,
+      "seconds": 0.52,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2540,7 +2690,7 @@
     {
       "file": "33_eeo_employment_report.xlsx",
       "format": "xlsx",
-      "seconds": 0.01,
+      "seconds": 0.03,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2580,7 +2730,7 @@
     {
       "file": "34_energy_production_consumption.xlsx",
       "format": "xlsx",
-      "seconds": 0.02,
+      "seconds": 0.05,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2620,7 +2770,7 @@
     {
       "file": "35_firm_data_660_week_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.03,
+      "seconds": 0.05,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2719,7 +2869,7 @@
     {
       "file": "36_gasoline_prices.xlsx",
       "format": "xlsx",
-      "seconds": 0.82,
+      "seconds": 1.62,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2814,7 +2964,7 @@
     {
       "file": "37_home_market_value.xlsx",
       "format": "xlsx",
-      "seconds": 0.08,
+      "seconds": 0.13,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -2898,7 +3048,7 @@
     {
       "file": "38_monthly_product_sales.xlsx",
       "format": "xlsx",
-      "seconds": 0.07,
+      "seconds": 0.12,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3034,7 +3184,7 @@
     {
       "file": "39_outsourcing_decision_model_monte_carlo_simulation.xlsx",
       "format": "xlsx",
-      "seconds": 0.15,
+      "seconds": 0.31,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3114,7 +3264,7 @@
     {
       "file": "40_president_s_inn_guest_database_660_week_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.07,
+      "seconds": 0.13,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3213,7 +3363,7 @@
     {
       "file": "41_purchase_orders.xlsx",
       "format": "xlsx",
-      "seconds": 0.34,
+      "seconds": 0.52,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3249,7 +3399,7 @@
           "columns_count": 5,
           "suggested_include": true,
           "calc_columns": 4,
-          "fallback_columns": 1,
+          "fallback_columns": 0,
           "unsupported_columns": 0,
           "enum_columns": 0,
           "types": {
@@ -3325,7 +3475,7 @@
           "columns_count": 4,
           "suggested_include": true,
           "calc_columns": 3,
-          "fallback_columns": 1,
+          "fallback_columns": 0,
           "unsupported_columns": 0,
           "enum_columns": 0,
           "types": {
@@ -3426,7 +3576,7 @@
     {
       "file": "42_sales_transactions.xlsx",
       "format": "xlsx",
-      "seconds": 0.35,
+      "seconds": 0.53,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3505,7 +3655,7 @@
     {
       "file": "43_sklenka_skis_linear_optimization.xlsx",
       "format": "xlsx",
-      "seconds": 0.03,
+      "seconds": 0.05,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3562,7 +3712,7 @@
     {
       "file": "44_store_and_regional_sales_database_660_week_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.09,
+      "seconds": 0.22,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3622,7 +3772,7 @@
     {
       "file": "45_tablet_computer_sales.xlsx",
       "format": "xlsx",
-      "seconds": 0.03,
+      "seconds": 0.08,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3663,7 +3813,7 @@
     {
       "file": "46_freshman_college_data.xlsx",
       "format": "xlsx",
-      "seconds": 0.07,
+      "seconds": 0.13,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3723,7 +3873,7 @@
     {
       "file": "47_codense_employee_sheet.xlsx",
       "format": "xlsx",
-      "seconds": 0.2,
+      "seconds": 0.29,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3765,7 +3915,7 @@
     {
       "file": "48_codense_product_sheet_1.xlsx",
       "format": "xlsx",
-      "seconds": 0.02,
+      "seconds": 0.03,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3824,7 +3974,7 @@
     {
       "file": "49_codense_product_sheet_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.0,
+      "seconds": 0.02,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3904,7 +4054,7 @@
     {
       "file": "51_codense_salary_sheet_1.xlsx",
       "format": "xlsx",
-      "seconds": 0.0,
+      "seconds": 0.01,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3944,7 +4094,7 @@
     {
       "file": "52_codense_sales_sheet_1.xlsx",
       "format": "xlsx",
-      "seconds": 0.0,
+      "seconds": 0.01,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -3984,7 +4134,7 @@
     {
       "file": "53_codense_sales_sheet_2.xlsx",
       "format": "xlsx",
-      "seconds": 0.23,
+      "seconds": 0.35,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4026,7 +4176,7 @@
     {
       "file": "54_assignment_10.xlsx",
       "format": "xlsx",
-      "seconds": 0.03,
+      "seconds": 0.06,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4067,7 +4217,7 @@
     {
       "file": "55_assignment_13.xlsx",
       "format": "xlsx",
-      "seconds": 0.05,
+      "seconds": 0.1,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4082,7 +4232,7 @@
           "columns_count": 6,
           "suggested_include": true,
           "calc_columns": 2,
-          "fallback_columns": 1,
+          "fallback_columns": 0,
           "unsupported_columns": 0,
           "enum_columns": 0,
           "types": {
@@ -4147,7 +4297,7 @@
     {
       "file": "57_assignment_16_17.xlsx",
       "format": "xlsx",
-      "seconds": 0.25,
+      "seconds": 0.52,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4400,7 +4550,7 @@
     {
       "file": "60_macros_project1.xlsm",
       "format": "xlsm",
-      "seconds": 0.03,
+      "seconds": 0.05,
       "status": "ok",
       "macro_detected": true,
       "sheets": [
@@ -4502,7 +4652,7 @@
     {
       "file": "61_nvidia_dcf.xlsx",
       "format": "xlsx",
-      "seconds": 0.77,
+      "seconds": 1.32,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4785,23 +4935,160 @@
     {
       "file": "62_goal_seek_example.xlsb",
       "format": "xlsb",
-      "status": "error",
-      "error": "OSError: File contains no valid workbook part",
-      "seconds": 0.0,
-      "expected_unsupported": true
+      "seconds": 0.05,
+      "status": "ok",
+      "macro_detected": true,
+      "sheets": [
+        {
+          "sheet_name": "Goal Seek Example",
+          "classification": "data",
+          "segment_index": 1,
+          "range": "H10:I19",
+          "hidden_columns": 0,
+          "header_row": 13,
+          "row_count": 6,
+          "columns_count": 2,
+          "suggested_include": true,
+          "calc_columns": 0,
+          "fallback_columns": 0,
+          "unsupported_columns": 0,
+          "enum_columns": 0,
+          "types": {
+            "text": 1,
+            "integer": 1
+          }
+        },
+        {
+          "sheet_name": "Goal Seek Example",
+          "classification": "form",
+          "segment_index": 2,
+          "range": "K10:L19",
+          "hidden_columns": 0,
+          "header_row": 10,
+          "row_count": 1,
+          "columns_count": 6,
+          "suggested_include": true,
+          "calc_columns": 0,
+          "fallback_columns": 0,
+          "unsupported_columns": 0,
+          "enum_columns": 0,
+          "types": {
+            "integer": 4,
+            "text": 2
+          }
+        }
+      ],
+      "total_rows": 7,
+      "relationships": 0,
+      "agreement": {
+        "sampled": 0,
+        "match": 0,
+        "mismatch": 0,
+        "none_when_cached": 0,
+        "no_oracle": 0,
+        "unmapped": 0
+      },
+      "mismatch_functions": {},
+      "mismatch_examples": []
     },
     {
       "file": "63_personal_finance_tracker.ods",
       "format": "ods",
-      "status": "error",
-      "error": "KeyError: \"There is no item named '[Content_Types].xml' in the archive\"",
-      "seconds": 0.0,
-      "expected_unsupported": true
+      "seconds": 0.22,
+      "status": "ok",
+      "macro_detected": false,
+      "sheets": [
+        {
+          "sheet_name": "Data",
+          "classification": "data",
+          "segment_index": 1,
+          "range": "A4:G21",
+          "hidden_columns": 0,
+          "header_row": 6,
+          "row_count": 15,
+          "columns_count": 7,
+          "suggested_include": true,
+          "calc_columns": 0,
+          "fallback_columns": 0,
+          "unsupported_columns": 0,
+          "enum_columns": 0,
+          "types": {
+            "text": 7
+          }
+        },
+        {
+          "sheet_name": "Controls",
+          "classification": "data",
+          "segment_index": 1,
+          "range": "A4:B38",
+          "hidden_columns": 0,
+          "header_row": 1,
+          "row_count": 10,
+          "columns_count": 2,
+          "suggested_include": true,
+          "calc_columns": 0,
+          "fallback_columns": 0,
+          "unsupported_columns": 0,
+          "enum_columns": 0,
+          "types": {
+            "text": 2
+          }
+        },
+        {
+          "sheet_name": "Plan",
+          "classification": "data",
+          "segment_index": 1,
+          "range": "A1:F29",
+          "hidden_columns": 0,
+          "header_row": 1,
+          "row_count": 23,
+          "columns_count": 6,
+          "suggested_include": true,
+          "calc_columns": 0,
+          "fallback_columns": 0,
+          "unsupported_columns": 0,
+          "enum_columns": 0,
+          "types": {
+            "text": 6
+          }
+        },
+        {
+          "sheet_name": "Summary",
+          "classification": "data",
+          "segment_index": 1,
+          "range": "A1:Y21",
+          "hidden_columns": 0,
+          "header_row": 4,
+          "row_count": 16,
+          "columns_count": 23,
+          "suggested_include": true,
+          "calc_columns": 0,
+          "fallback_columns": 0,
+          "unsupported_columns": 0,
+          "enum_columns": 0,
+          "types": {
+            "text": 9,
+            "integer": 14
+          }
+        }
+      ],
+      "total_rows": 64,
+      "relationships": 0,
+      "agreement": {
+        "sampled": 0,
+        "match": 0,
+        "mismatch": 0,
+        "none_when_cached": 0,
+        "no_oracle": 0,
+        "unmapped": 0
+      },
+      "mismatch_functions": {},
+      "mismatch_examples": []
     },
     {
       "file": "64_01_sample_sales_data.xlsx",
       "format": "xlsx",
-      "seconds": 0.05,
+      "seconds": 0.08,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4842,7 +5129,7 @@
     {
       "file": "65_02_sales_data_laura.xlsx",
       "format": "xlsx",
-      "seconds": 59.97,
+      "seconds": 88.33,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -4884,7 +5171,7 @@
     {
       "file": "66_10_project_tracker_template.xlsx",
       "format": "xlsx",
-      "seconds": 0.27,
+      "seconds": 0.57,
       "status": "ok",
       "macro_detected": false,
       "sheets": [
@@ -5003,7 +5290,7 @@
     {
       "file": "67_11_sales_data_dashboard.xlsx",
       "format": "xlsx",
-      "seconds": 32.98,
+      "seconds": 49.92,
       "status": "ok",
       "macro_detected": false,
       "sheets": [

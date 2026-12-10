@@ -288,7 +288,7 @@ function Home({ apps, busy, error, onFile, onOpen, onReload, setError }: {
         <div className="dz-icon">XLSX</div>
         <h2>{busy ? 'Reading your workbook…' : 'Drop your Excel file here'}</h2>
         <p>Each sheet becomes a table. Formula cells become calculated fields. Dropdowns become select lists. <span className="mono">VLOOKUP</span>s become relationships.</p>
-        <input ref={inputRef} type="file" accept=".xlsx,.xlsm,.csv" hidden
+        <input ref={inputRef} type="file" accept=".xlsx,.xlsm,.xls,.xlsb,.ods,.csv" hidden
           onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }} />
         <button className="btn primary" disabled={busy} onClick={() => inputRef.current?.click()}>
           {busy ? 'Parsing…' : 'Choose a file'}
@@ -642,7 +642,7 @@ function AppView({ app, setApp, onBack, setError, standalone }: {
         )}
         {canEdit && (
           <>
-            <input ref={reimportRef} type="file" accept=".xlsx,.xlsm,.csv" hidden
+            <input ref={reimportRef} type="file" accept=".xlsx,.xlsm,.xls,.xlsb,.ods,.csv" hidden
               onChange={(e) => { const f = e.target.files?.[0]; if (f) reimport(f); e.target.value = ''; }} />
             <button className="btn small" onClick={() => reimportRef.current?.click()}>⇪ Re-import Excel to sync</button>
           </>

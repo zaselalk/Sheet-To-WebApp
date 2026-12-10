@@ -348,7 +348,7 @@ def validate_pk_unique(db: Session, table: AppTable, data: dict, exclude_id: int
 # --------------------------------------------------------------------------- #
 # Parse & create
 # --------------------------------------------------------------------------- #
-ALLOWED_EXT = (".xlsx", ".xlsm", ".csv")
+ALLOWED_EXT = (".xlsx", ".xlsm", ".xls", ".xlsb", ".ods", ".csv")
 
 
 @app.post("/api/parse")
@@ -357,7 +357,7 @@ async def parse_upload(file: UploadFile = File(...), user: User = Depends(curren
     if STANDALONE:
         raise HTTPException(403, "Creating new systems is disabled on this standalone system (Excel re-import sync still works).")
     if not file.filename or not file.filename.lower().endswith(ALLOWED_EXT):
-        raise HTTPException(400, "Please upload an .xlsx, .xlsm or .csv file")
+        raise HTTPException(400, "Please upload an .xlsx, .xlsm, .xls, .xlsb, .ods or .csv file")
     data = await file.read()
     try:
         parsed = parse_workbook(data, file.filename)
@@ -716,7 +716,7 @@ async def reimport(app_id: int, file: UploadFile = File(...),
                    user: User = Depends(current_user), db: Session = Depends(get_db)):
     the_app, _ = get_access(db, user, app_id, "editor")
     if not file.filename or not file.filename.lower().endswith(ALLOWED_EXT):
-        raise HTTPException(400, "Please upload an .xlsx, .xlsm or .csv file")
+        raise HTTPException(400, "Please upload an .xlsx, .xlsm, .xls, .xlsb, .ods or .csv file")
     data_bytes = await file.read()
     try:
         parsed = parse_workbook(data_bytes, file.filename)

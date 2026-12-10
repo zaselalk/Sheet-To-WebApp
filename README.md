@@ -129,8 +129,8 @@ like a password document — anyone holding it can sign in as admin.
 `corpus/` holds 67 real-world Excel files (78 MB, binaries git-ignored) with a
 hash manifest, feature-coverage matrix, golden header annotations, and a
 benchmark harness (`tools/benchmark.py`) that scores the converter against
-Excel's own cached formula values. Baseline: 63/67 files parse (4 legacy
-formats unsupported yet), golden headers 29/29, formula agreement ~69% with
+Excel's own cached formula values. Baseline: 67/67 files parse (legacy
+formats values-only), golden headers 29/29, formula agreement ~69% with
 ranked gaps driving the roadmap in the Phase 0 plan. See `corpus/README.md`.
 
 ## Browser-only converter prototype (Pyodide/WASM)

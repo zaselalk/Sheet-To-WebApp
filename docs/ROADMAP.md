@@ -50,7 +50,7 @@ Three ways to run a converted system:
 | Metric | Value |
 |---|---|
 | Corpus | 67 real files, 78 MB, 27 domains (`corpus/manifest.json`) |
-| Parse success | **63/67** (4 errors = unsupported legacy formats) |
+| Parse success | **67/67** (legacy formats parse values-only since C4) |
 | Data rows parsed | 417,944 |
 | Golden header accuracy | **29/29 (100%)** |
 | Golden sheet-inclusion accuracy | 5/5 |
@@ -71,7 +71,7 @@ Top formula gaps by mismatch count: external-workbook lookups, `MID/RIGHT`,
 | C1 | Sheet segmentation & understanding | L | 🔨 In progress (slices 1–3 done) |
 | C2 | Type inference & data quality v2 | M | ✅ Done |
 | C3 | Formula engine v2 (incl. cached-value fallback) | L | ⬜ Next |
-| C4 | Formats, performance & async processing | L | ⬜ Planned |
+| C4 | Formats, performance & async processing | L | 🔨 Formats done; perf/async next |
 | C5 | Relationships & data modelling | M | ⬜ Planned |
 | C6 | Diagnostics & trust UX in Review | M | 🔨 v1 done (warnings API + UI) |
 | C7 | Hardening & release quality | M | ⬜ Planned |
@@ -212,6 +212,12 @@ report. **Depends on:** C0 (oracle), C2 (dates likely first).
 
 ### C4 — Formats, performance & async processing
 **Goal:** accept the file landscape, and never block a user on a huge workbook.
+
+**Status:** Format adapters delivered — `.xls` (xlrd), `.xlsb` (pyxlsb),
+and `.ods` (odfpy) read values-only into the standard pipeline with a
+`legacy_format_values_only` warning; all 67 corpus files now parse.
+Remaining: messy-CSV encoding/delimiter sniffing, streaming large-workbook
+path, async parse jobs, browser self-hosted assets (P4).
 
 Tasks:
 - Readers for `.xls` (values-only), `.xlsb`, `.ods` behind one adapter

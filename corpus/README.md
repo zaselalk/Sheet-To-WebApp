@@ -28,13 +28,11 @@ asset only* — they are git/docker-ignored and must not be redistributed
 
 ## Baseline at a glance (see BASELINE_REPORT.md for the live numbers)
 
-- 63/67 files parse (the 4 failures are the unsupported legacy formats:
-  `.xls` ×2, `.xlsb`, `.ods` — expected until Phase 4)
-- ~418k data rows parsed
-- Formula agreement vs Excel cached values: ~61% of sampled scorable cells,
-  with mismatch functions ranked (VLOOKUP-external, MID/RIGHT, RAND,
-  NORM.INV/LOG top the list) — this ranking drives Phase 3 priorities
-- Golden header accuracy: 29/29 · sheet inclusion: 4/5
+- 67/67 files parse (legacy `.xls`/`.xlsb`/`.ods` are values-only since C4)
+- ~442k data rows parsed
+- Formula agreement vs Excel cached values: ~69% of sampled scorable cells,
+  with mismatch functions ranked — this ranking drives Phase 3 priorities
+- Golden header accuracy: 29/29 · sheet inclusion: 5/5
 - Slowest files are the multi-MB ones (20 MB sales file ≈ 2 min) — the
   Phase 4 streaming/background-job target
 

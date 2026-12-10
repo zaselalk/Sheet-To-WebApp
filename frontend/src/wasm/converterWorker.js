@@ -21,11 +21,14 @@ async function init() {
     const pkg = await import(/* @vite-ignore */ `${CDN}pyodide.mjs`);
     pyodide = await pkg.loadPyodide({ indexURL: CDN });
 
-    progress('openpyxl', 'Installing openpyxl (pure-Python wheel)…');
+    progress('openpyxl', 'Installing openpyxl + legacy-format readers (pure-Python wheels)…');
     try {
       await pyodide.loadPackage('micropip');
       const micropip = pyodide.pyimport('micropip');
-      await micropip.install('openpyxl==3.1.5');
+      for (const pkg of ['openpyxl==3.1.5', 'xlrd', 'odfpy', 'pyxlsb']) {
+        try { await micropip.install(pkg); }
+        catch (e) { if (pkg.startsWith('openpyxl')) throw e; }
+      }
     } catch (e) {
       await pyodide.loadPackage('openpyxl');
     }
