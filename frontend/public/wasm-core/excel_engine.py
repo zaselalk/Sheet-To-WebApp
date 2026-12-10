@@ -850,6 +850,13 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
 
     wb = load_workbook(io.BytesIO(data), data_only=False)
     ref_sheets = _referenced_sheets(wb)
+    defined_names: dict[str, str] = {}
+    try:
+        for _dn_name, _dn in wb.defined_names.items():
+            if _dn is not None and getattr(_dn, "attr_text", None):
+                defined_names[_dn_name] = _dn.attr_text
+    except Exception:
+        defined_names = {}
 
     # ---- pass 1: raw sheets, segmented into blocks --------------------------
     raw_sheets: list[dict[str, Any]] = []
@@ -999,6 +1006,7 @@ def parse_workbook(data: bytes, filename: str = "upload.xlsx") -> dict[str, Any]
                 "current_table": rs["sheet_name"],
                 "current_excel_row": rw["excel_row"],
                 "tables": tables_ctx,
+                "defined_names": defined_names,
             }
             row: dict[str, Any] = {}
             for pos, ci in enumerate(keep):

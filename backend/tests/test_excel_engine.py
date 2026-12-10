@@ -164,6 +164,26 @@ def test_text_date_math_functions():
     assert fx.evaluate("=MOD(7,3)", ctx) == 1
     assert abs(fx.evaluate("=LOG(1000)", ctx) - 3.0) < 1e-9
     assert abs(fx.evaluate("=NORM.S.INV(0.975)", ctx) - 1.96) < 0.01
+    assert fx.evaluate('=DATEDIF("2020-01-15","2023-03-20","Y")', ctx) == 3
+    assert fx.evaluate('=DATEDIF("2020-01-15","2023-03-20","M")', ctx) == 38
+    assert fx.evaluate('=DATEDIF("2020-01-15","2023-03-20","MD")', ctx) == 5
+
+
+def test_offset_and_defined_name():
+    from openpyxl import Workbook
+    from openpyxl.workbook.defined_name import DefinedName
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Data"
+    ws.append(["id", "val", "calc"])
+    ws.append([1, 10, "=OFFSET(B2,1,0)"])
+    ws.append([2, 20, "=SUM(MyRange)"])
+    ws.append([3, 30, None])
+    wb.defined_names["MyRange"] = DefinedName(name="MyRange", attr_text="Data!$B$2:$B$4")
+    parsed = _parse_wb(wb)
+    sheet = parsed["sheets"][0]
+    assert sheet["rows"][0]["calc"] == 20
+    assert sheet["rows"][1]["calc"] == 60
 
 
 def test_sumproduct_textjoin_rank_and_conditional_aggs():

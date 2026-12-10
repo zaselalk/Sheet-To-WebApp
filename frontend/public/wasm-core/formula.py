@@ -178,6 +178,36 @@ def _log_excel(x, base=10):
         return None
 
 
+def _datedif(a, b, unit):
+    d1, d2 = _to_date(a), _to_date(b)
+    if not d1 or not d2:
+        return None
+    u = str(unit).strip().upper()
+    if u == "D":
+        return (d2 - d1).days
+    if u == "Y":
+        years = d2.year - d1.year - (1 if (d2.month, d2.day) < (d1.month, d1.day) else 0)
+        return years
+    if u in ("M", "YM"):
+        months = (d2.year - d1.year) * 12 + (d2.month - d1.month)
+        if d2.day < d1.day:
+            months -= 1
+        return months if u == "M" else months % 12
+    if u == "MD":
+        if d2.day >= d1.day:
+            return d2.day - d1.day
+        prev_y, prev_m = (d2.year, d2.month - 1) if d2.month > 1 else (d2.year - 1, 12)
+        return calendar.monthrange(prev_y, prev_m)[1] + d2.day - d1.day
+    if u == "YD":
+        def _anniv(y):
+            return date(y, d1.month, min(d1.day, calendar.monthrange(y, d1.month)[1]))
+        anchor = _anniv(d2.year)
+        if anchor > d2:
+            anchor = _anniv(d2.year - 1)
+        return (d2 - anchor).days
+    return None
+
+
 HELPERS = {
     "__builtins__": {},
     "_if": _if, "_and": _and, "_or": _or, "NOT": lambda x: not x,
@@ -203,6 +233,7 @@ HELPERS = {
     "CONCATENATE": lambda *a: "".join(_excel_str(x) for x in a),
     # date functions
     "EDATE": _edate,
+    "DATEDIF": _datedif,
     "EOMONTH": _eomonth,
     "NETWORKDAYS": lambda a, b, *rest: _networkdays(a, b),
     "WORKDAY": _workday,
@@ -842,6 +873,15 @@ def _flatten_tagged(args, ctx, depth):
     """Evaluate argument nodes to (value, from_range) pairs."""
     out = []
     for a in args:
+        if a[0] == "name":
+            defined = {str(k).upper(): v for k, v in (ctx.get("defined_names") or {}).items()}
+            target = defined.get(str(a[1]).replace("$", "").upper())
+            if target:
+                sub = _Parser(_tokenize(str(target))).parse()
+                if sub[0] == "range":
+                    for v in _range_values(_range_text(sub), ctx, depth):
+                        out.append((v, True))
+                    continue
         if a[0] == "range":
             for v in _range_values(_range_text(a), ctx, depth):
                 out.append((v, True))
@@ -1069,6 +1109,35 @@ def _eval_call(name: str, args: list, ctx: dict, depth: int):
         if order == 1:
             return 1 + sum(1 for v in range_nums if v < x_val)
         return 1 + sum(1 for v in range_nums if v > x_val)
+    if name == "OFFSET":
+        if len(args) < 3:
+            raise _EvalError("OFFSET needs at least 3 args")
+        base = args[0]
+        if base[0] == "cell":
+            _bk, b_sheet, b_col, b_row = base
+            base = ("range", b_sheet, b_col, b_row, b_col, b_row)
+        if base[0] != "range":
+            raise _EvalError("OFFSET needs a range base")
+        _k, sheet, c1, r1, c2, r2 = base
+        rows_n = int(_num(_eval_node(args[1], ctx, depth)))
+        cols_n = int(_num(_eval_node(args[2], ctx, depth)))
+        def _shift_col(c):
+            if c is None:
+                return None
+            idx = 0
+            for ch in c:
+                idx = idx * 26 + (ord(ch) - 64)
+            idx += cols_n
+            out = ""
+            while idx > 0:
+                idx, rem = divmod(idx - 1, 26)
+                out = chr(65 + rem) + out
+            return out or "A"
+        shifted = ("range", sheet, _shift_col(c1),
+                   (r1 + rows_n if r1 is not None else None),
+                   _shift_col(c2), (r2 + rows_n if r2 is not None else None))
+        vals_off = _range_values(_range_text(shifted), ctx, depth)
+        return vals_off[0] if vals_off else None
     if name in ("SUM", "AVERAGE", "MIN", "MAX", "COUNT", "COUNTA", "MEDIAN",
                 "STDEV.S", "STDEV", "STDEVA", "STDEV.P", "STDEVP",
                 "VAR.S", "VAR", "VAR.P", "VARP",

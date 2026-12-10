@@ -180,7 +180,8 @@ zero silent empties.
 regex/`eval` engine (agreement → **81.9%**; failed lookups now error to
 `None` and fall back instead of poisoning cells to 0). Remaining in C3:
 iterative row-order evaluation for previous-row chains, structured
-references, `DATEDIF`/`OFFSET`/dynamic arrays.
+references, dynamic arrays. `DATEDIF`/`OFFSET` and workbook defined names
+in formulas are supported.
 
 Milestone 3.0 (quick win, first):
 - **Cached-value fallback:** dual-load (`data_only=False/True`); when the
